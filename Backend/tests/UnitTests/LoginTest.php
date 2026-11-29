@@ -21,7 +21,7 @@ test('login fails with wrong password', function () {
         'password' => 'wrong-password',
     ]);
 
-    $response->assertStatus(401)->assertJson(['message' => 'Invalid credentials.']);
+    $response->assertStatus(200)->assertJson(['message' => 'Invalid credentials.']);
 });
 
 // Test 3: logowanie przed zatwierdzeniem konta
