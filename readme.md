@@ -139,3 +139,23 @@ Gdy kończysz pracę, możesz zamknąć serwer Expo skrótem `Ctrl + C` w termin
 ```bash
 docker-compose down
 ```
+
+## Ciągła integracja
+
+Narzędzie: GitHub Actions
+Plik konfiguracyjny: '.github/workflow/ci.yml'
+
+Pipeline uruchamia się automatycznie:
+- po każdym `push` na gałąź `main`,
+- po otwarciu lub zaktualizowaniu pull requesta.
+
+Workflow zawiera jeden job `backend-tests`, wykonywany na runnerze `ubuntu-latest`, który wykonuje kolejno:
+1. pobranie kodu z repozytorium (`actions/checkout`),
+2. przygotowanie środowiska PHP 8.5 wraz z wymaganymi rozszerzeniami (`shivammathur/setup-php`),
+3. instalację zależności backendu (`composer install`),
+4. utworzenie pliku `.env` i wygenerowanie klucza aplikacji (`php artisan key:generate`),
+5. uruchomienie wszystkich testów (`php artisan test`).
+
+Wynik testów jest widoczny w zakładce **Actions** repozytorium oraz przy pull requeście:
+- zielony - wszystkie testy przeszły,
+- czerwony - co najmniej jeden test nie przeszedł.
