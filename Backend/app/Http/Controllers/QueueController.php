@@ -62,7 +62,7 @@ class QueueController extends Controller
         ]);
 
         $user = $request->user();
-        $priority = $this->priorityForUser($user);
+        $priority = (int) $user->role_id === 3 ? 1 : 2;
 
         $entry = DB::transaction(function () use ($user, $validated, $priority) {
             $existing = QueueEntry::where('user_id', $user->id)->lockForUpdate()->first();
@@ -74,15 +74,7 @@ class QueueController extends Controller
                         ->update(['status' => 'free']);
                 }
 
-                $existing->update([
-                    'requires_piano' => $validated['requires_piano'],
-                    'priority_level' => $priority,
-                    'status' => 'waiting',
-                    'offered_room_id' => null,
-                    'created_at' => now(),
-                ]);
-
-                return $existing->fresh();
+                $existing->delete();
             }
 
             return QueueEntry::create([

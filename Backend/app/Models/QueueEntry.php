@@ -9,17 +9,22 @@ class QueueEntry extends Model
 {
     protected $table = 'queue_entries';
 
+    public $timestamps = false;
+
     protected $fillable = [
         'user_id',
         'requires_piano',
         'priority_level',
         'status',
+        'offered_at',
+        'created_at',
         'offered_room_id',
     ];
 
     protected $casts = [
         'requires_piano' => 'boolean',
-        'priority_level' => 'integer',
+        'offered_at' => 'datetime',
+        'created_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

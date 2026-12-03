@@ -154,6 +154,11 @@ export default function HomeScreen() {
   const isAnyFree = filteredRooms.some((room) => canBook(room));
   const isAnyOpen = filteredRooms.some((room) => room.is_open);
 
+  // Sprawdzamy, czy istnieje jakakolwiek otwarta sala z pianinem oraz czy chociaż jedna z nich jest dostępna dla tego usera
+  const openPianoRooms = filteredRooms.filter((room) => room.is_open && room.has_piano);
+  const isAnyPianoFree = openPianoRooms.some((room) => canBook(room));
+  const canQueueForPianoOnly = isAnyFree && openPianoRooms.length > 0 && !isAnyPianoFree;
+
   return (
     <AppScreen variant="list">
       <AppHeading className="mb-8 text-center">Profile</AppHeading>
@@ -187,12 +192,12 @@ export default function HomeScreen() {
         />
       )}
 
-      {!isManager && !isAnyFree && isAnyOpen && (
+      {!isManager && isAnyOpen && (!isAnyFree || canQueueForPianoOnly) && (
         <AppButton
-          title="Join the queue"
+          title={canQueueForPianoOnly ? 'Join the queue (piano)' : 'Join the queue'}
           variant="secondary"
           className="w-full mb-4"
-          onPress={() => onJoinQueue()}
+          onPress={onJoinQueue}
         />
       )}
 
