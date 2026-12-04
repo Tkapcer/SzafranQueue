@@ -1,5 +1,5 @@
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { Alert, BackHandler, Platform } from 'react-native';
 import { storage } from '@/services/storage';
 import { api } from '@/services/api';
@@ -7,31 +7,68 @@ import {
   AppScreen, AppHeading, AppText, AppCard, AppButton, AppLoadingScreen,
 } from '@/components/app';
 
+interface CurrentUser {
+  id: number;
+  role_id: number;
+}
+
+interface RoomResponse {
+  id: number;
+  status: string;
+  user_id?: number | null;
+  entry_time?: string | null;
+}
+
+const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+
 export default function CurrentRoomScreen() {
   const router = useRouter();
   const { roomId, roomNumber } = useLocalSearchParams<{ roomId: string; roomNumber: string }>();
 
   const [isValidating, setIsValidating] = useState(true);
   const [isLeaving, setIsLeaving] = useState(false);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+
   const isLeavingRef = useRef(false);
+  const isRedirectingTimeoutRef = useRef(false);
+
+  const goToSessionTimeout = useCallback(() => {
+    if (isLeavingRef.current || isRedirectingTimeoutRef.current) return;
+    isRedirectingTimeoutRef.current = true;
+    router.replace({ pathname: '/timeout', params: { reason: 'session' } });
+  }, [router]);
+
+  const isStudentSessionExpired = (user: CurrentUser, room: RoomResponse): boolean => {
+    if (user.role_id !== 2 || !room.entry_time) return false;
+    const entryMs = new Date(room.entry_time).getTime();
+    if (Number.isNaN(entryMs)) return false;
+    return Date.now() - entryMs >= TWO_HOURS_MS;
+  };
 
   // Funkcja faktycznie zwalniająca salę
   const releaseRoom = async () => {
-    if (isLeavingRef.current) return;
+    if (isLeavingRef.current || isRedirectingTimeoutRef.current) return;
     isLeavingRef.current = true;
     setIsLeaving(true);
 
     try {
       await api.post(`/rooms/${roomId}/leave`);
-    } catch (error) {
+      router.replace('/home');
+    } catch (error: any) {
+      const status = error?.response?.status;
+      if (currentUser?.role_id === 2 && (status === 403 || status === 404 || status === 409 || status === 422)) {
+        isRedirectingTimeoutRef.current = true;
+        router.replace({ pathname: '/timeout', params: { reason: 'session' } });
+        return;
+      }
       console.error('Error while leaving the room:', error);
+      router.replace('/home');
     } finally {
       setIsLeaving(false);
-      router.replace('/home');
     }
   };
 
-  // 1. Weryfikacja sesji w sali
+  // 1. Weryfikacja sesji w sali przy wejściu
   useEffect(() => {
     const verifyRoomOccupancy = async () => {
       try {
@@ -40,12 +77,28 @@ export default function CurrentRoomScreen() {
           router.replace('/');
           return;
         }
-        const currentUser = JSON.parse(userDataStr);
+        const parsedUser: CurrentUser = JSON.parse(userDataStr);
+        setCurrentUser(parsedUser);
 
-        const response = await api.get(`/rooms/${roomId}`);
+        const response = await api.get<RoomResponse>(`/rooms/${roomId}`);
         const room = response.data;
 
-        if (room.status !== 'occupied' || room.user_id !== currentUser.id) {
+        if (isStudentSessionExpired(parsedUser, room)) {
+          goToSessionTimeout();
+          return;
+        }
+
+        if (room.status !== 'occupied' || room.user_id !== parsedUser.id) {
+          if (parsedUser.role_id === 2) {
+            goToSessionTimeout();
+            return;
+          }
+          Alert.alert('No access', 'You are not assigned to this room.');
+          router.replace('/home');
+          return;
+        }
+
+        if (room.status !== 'occupied' || room.user_id !== parsedUser.id) {
           Alert.alert('No access', 'You are not assigned to this room.');
           router.replace('/home');
           return;
@@ -63,23 +116,45 @@ export default function CurrentRoomScreen() {
     } else {
       router.replace('/home');
     }
-  }, [roomId]);
+  }, [roomId, router, goToSessionTimeout]);
 
-  // 2. Cykliczny sygnał życia (Heartbeat co 30 sekund)
+  // 2. Cykliczny sygnał życia (Heartbeat) + kontrola limitu czasu sesji co 30 sekund
   useEffect(() => {
-    if (isValidating || !roomId) return;
+    if (isValidating || !roomId || !currentUser) return;
+
+    const sendHeartbeatAndCheckSession = async () => {
+      if (isLeavingRef.current || isRedirectingTimeoutRef.current) return;
+
+      try {
+        await api.post(`/rooms/${roomId}/heartbeat`);
+        const response = await api.get<RoomResponse>(`/rooms/${roomId}`);
+        const room = response.data;
+
+        if (isStudentSessionExpired(currentUser, room)) {
+          goToSessionTimeout();
+          return;
+        }
+
+        if (room.status !== 'occupied' || room.user_id !== currentUser.id) {
+          if (currentUser.role_id === 2) {
+            goToSessionTimeout();
+          } else {
+            Alert.alert('Session ended', 'You are no longer assigned to this room.');
+            router.replace('/home');
+          }
+        }
+      } catch (err) {
+        console.warn('Error while sending heartbeat / checking room:', err);
+      }
+    };
 
     // Wyślij pierwszy od razu
-    api.post(`/rooms/${roomId}/heartbeat`).catch(() => {});
+    sendHeartbeatAndCheckSession();
 
-    const interval = setInterval(() => {
-      api.post(`/rooms/${roomId}/heartbeat`).catch((err) => {
-        console.warn('Error while sending heartbeat:', err);
-      });
-    }, 30000); // 30 sekund
+    const interval = setInterval(sendHeartbeatAndCheckSession, 30000); // 30 sekund
 
     return () => clearInterval(interval);
-  }, [isValidating, roomId]);
+  }, [isValidating, roomId, currentUser, goToSessionTimeout, router]);
 
   // 3. Blokada cofania (Hardware Back w Androidzie i przycisk w przeglądarce)
   useEffect(() => {
@@ -120,6 +195,8 @@ export default function CurrentRoomScreen() {
 
       // Web: Zdarzenie zamknięcia karty / odświeżenia strony
       const handleBeforeUnload = () => {
+        if (isRedirectingTimeoutRef.current) return;
+
         // navigator.sendBeacon wysyła zapytanie POST w tle nawet w trakcie zamykania okna
         const token = localStorage.getItem('userToken');
         const baseUrl = process.env.EXPO_PUBLIC_DEV_IP

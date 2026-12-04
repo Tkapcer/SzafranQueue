@@ -45,6 +45,13 @@ export default function QueueScreen() {
       const data = response.data;
 
       if (!data.in_queue) {
+        if (data.expired_reason === 'offer_expired') {
+          router.replace({
+            pathname: '/timeout',
+            params: { reason: 'offer' },
+          });
+          return;
+        }
         router.replace('/home');
         return;
       }

@@ -91,6 +91,47 @@ class QueueController extends Controller
         ], 201);
     }
 
+    private function expireOfferIfNeeded(QueueEntry $entry): bool
+    {
+        if ($entry->status !== 'offered' || !$entry->offered_at) {
+            return false;
+        }
+
+        if ($entry->offered_at->lt(now()->subSeconds(60))) {
+            $roomId = $entry->offered_room_id;
+            $entry->delete();
+
+            if ($roomId) {
+                $room = Room::where('id', $roomId)->lockForUpdate()->first();
+                if ($room && $room->status === 'pending') {
+                    $nextEntry = $this->findNextEligibleEntryForRoom($room);
+                    if ($nextEntry) {
+                        $room->update([
+                            'status' => 'pending',
+                            'pending_user_id' => $nextEntry->user_id,
+                            'pending_until' => now()->addMinute(),
+                        ]);
+                        $nextEntry->update([
+                            'status' => 'offered',
+                            'offered_room_id' => $room->id,
+                            'offered_at' => now(),
+                        ]);
+                    } else {
+                        $room->update([
+                            'status' => 'free',
+                            'pending_user_id' => null,
+                            'pending_until' => null,
+                        ]);
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
     public function status(Request $request)
     {
         $user = $request->user();
@@ -100,6 +141,16 @@ class QueueController extends Controller
 
             if (!$entry) {
                 return ['in_queue' => false, 'offered_room' => null, 'entry' => null];
+            }
+
+            // Sprawdź, czy oferta wygasła
+            if ($this->expireOfferIfNeeded($entry)) {
+                return [
+                    'in_queue' => false,
+                    'offered_room' => null,
+                    'entry' => null,
+                    'expired_reason' => 'offer_expired',
+                ];
             }
 
             // Jeśli ma już aktywną ofertę, sprawdź czy sala nadal jest pending
@@ -129,6 +180,7 @@ class QueueController extends Controller
                 $entry->update([
                     'status' => 'offered',
                     'offered_room_id' => $freeRoom->id,
+                    'offered_at' => now(),
                 ]);
 
                 return [
@@ -159,6 +211,10 @@ class QueueController extends Controller
                 ->first();
 
             if (!$entry || !$entry->offered_room_id) {
+                return null;
+            }
+
+            if ($this->expireOfferIfNeeded($entry)) {
                 return null;
             }
 
@@ -211,6 +267,7 @@ class QueueController extends Controller
                         $nextEntry->update([
                             'status' => 'offered',
                             'offered_room_id' => $room->id,
+                            'offered_at' => now(),
                         ]);
                     } else {
                         $room->update(['status' => 'free']);
