@@ -132,13 +132,96 @@ class QueueController extends Controller
         return false;
     }
 
+    private function cleanupExpiredOffers(): void
+    {
+        $expiredEntries = QueueEntry::where('status', 'offered')
+            ->whereNotNull('offered_at')
+            ->where('offered_at', '<', now()->subMinute())
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($expiredEntries as $expired) {
+            $roomId = $expired->offered_room_id;
+            $expired->delete();
+
+            if ($roomId) {
+                $room = Room::where('id', $roomId)->lockForUpdate()->first();
+                if ($room && $room->status === 'pending') {
+                    $nextEntry = $this->findNextEligibleEntryForRoom($room);
+                    if ($nextEntry) {
+                        $room->update([
+                            'status' => 'pending',
+                            'pending_user_id' => $nextEntry->user_id,
+                            'pending_until' => now()->addMinute(),
+                        ]);
+                        $nextEntry->update([
+                            'status' => 'offered',
+                            'offered_room_id' => $room->id,
+                            'offered_at' => now(),
+                        ]);
+                    } else {
+                        $room->update([
+                            'status' => 'free',
+                            'pending_user_id' => null,
+                            'pending_until' => null,
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+
+    public function rejoinFirst(Request $request)
+    {
+        $validated = $request->validate([
+            'requires_piano' => 'nullable|boolean',
+        ]);
+
+        $user = $request->user();
+        $requiresPiano = (bool) ($validated['requires_piano'] ?? false);
+        $priority = (int) $user->role_id === 3 ? '1' : '2';
+
+        $entry = DB::transaction(function () use ($user, $requiresPiano, $priority) {
+            $existing = QueueEntry::where('user_id', $user->id)->lockForUpdate()->first();
+            if ($existing) {
+                if ($existing->status === 'offered' && $existing->offered_room_id) {
+                    Room::where('id', $existing->offered_room_id)
+                        ->where('status', 'pending')
+                        ->update(['status' => 'free']);
+                }
+                $existing->delete();
+            }
+
+            // Najwcześniejszy created_at wśród oczekujących z tym samym priorytetem
+            $earliestCreatedAt = QueueEntry::where('priority_level', $priority)
+                ->orderBy('created_at', 'asc')
+                ->value('created_at');
+
+            $firstCreatedAt = $earliestCreatedAt
+                ? \Carbon\Carbon::parse($earliestCreatedAt)->subSecond()
+                : now();
+
+            return QueueEntry::create([
+                'user_id' => $user->id,
+                'requires_piano' => $requiresPiano,
+                'priority_level' => $priority,
+                'status' => 'waiting',
+                'offered_room_id' => null,
+                'created_at' => $firstCreatedAt,
+            ]);
+        });
+
+        return response()->json(['entry' => $entry], 201);
+    }
+
     public function status(Request $request)
     {
         $user = $request->user();
 
         $result = DB::transaction(function () use ($user) {
-            $entry = QueueEntry::where('user_id', $user->id)->lockForUpdate()->first();
+            $this->cleanupExpiredOffers();
 
+            $entry = QueueEntry::where('user_id', $user->id)->lockForUpdate()->first();
             if (!$entry) {
                 return ['in_queue' => false, 'offered_room' => null, 'entry' => null];
             }

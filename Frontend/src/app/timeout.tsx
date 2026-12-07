@@ -1,4 +1,6 @@
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert } from 'react-native';
 import {
   AppScreen,
   AppHeading,
@@ -6,17 +8,42 @@ import {
   AppCard,
   AppButton,
 } from '@/components/app';
+import { AppConfirmModal } from '@/components/app/AppConfirmModal';
+import { api } from '@/services/api';
 
 export default function TimeoutScreen() {
   const router = useRouter();
-  const { reason } = useLocalSearchParams<{ reason?: string }>();
+  const { reason, under15Min } = useLocalSearchParams<{
+    reason?: string;
+    under15Min?: string;
+  }>();
 
-  const isOfferTimeout = reason === 'offer';
+  const [isRejoining, setIsRejoining] = useState(false);
+  const [pianoModalVisible, setPianoModalVisible] = useState(false);
 
-  const title = isOfferTimeout ? 'Offer Expired' : 'Session Ended';
-  const message = isOfferTimeout
-    ? 'You did not accept the room offer within 1 minute. You have been removed from the queue.'
+  const isKicked = reason === 'kicked';
+  const canReturnFirst = isKicked && under15Min === '1';
+
+  const title = isKicked ? 'Removed from Room' : 'Session Ended';
+  const message = isKicked
+    ? 'A lecturer has taken over or released your room.'
     : 'Your 2-hour student room session has expired and the room has been automatically released.';
+
+  const rejoinFirstWithPiano = async (requiresPiano: boolean) => {
+    if (isRejoining) return;
+    try {
+      setIsRejoining(true);
+      await api.post('/queue/rejoin-first', { requires_piano: requiresPiano });
+      router.replace('/queue');
+    } catch (error: any) {
+      Alert.alert(
+        'Error',
+        error?.response?.data?.message || 'Could not return to the front of the queue.'
+      );
+    } finally {
+      setIsRejoining(false);
+    }
+  };
 
   return (
     <AppScreen>
@@ -24,12 +51,44 @@ export default function TimeoutScreen() {
 
       <AppCard className="items-center p-6 mb-8" space="sm">
         <AppText className="text-center">{message}</AppText>
+        {canReturnFirst && (
+          <AppText variant="muted" className="text-center mt-2">
+            You occupied the room for less than 15 minutes. You can return to the first spot in the queue.
+          </AppText>
+        )}
       </AppCard>
+
+      {canReturnFirst && (
+        <AppButton
+          title="Return to First Spot in Queue"
+          loading={isRejoining}
+          className="w-full mb-3"
+          onPress={() => setPianoModalVisible(true)}
+        />
+      )}
 
       <AppButton
         title="Back to Home"
+        variant={canReturnFirst ? 'secondary' : 'primary'}
         className="w-full"
+        disabled={isRejoining}
         onPress={() => router.replace('/home')}
+      />
+
+      <AppConfirmModal
+        visible={pianoModalVisible}
+        title="Piano preference"
+        message="Do you need a room with a piano?"
+        yesLabel="Yes"
+        noLabel="No"
+        onYes={() => {
+          setPianoModalVisible(false);
+          rejoinFirstWithPiano(true);
+        }}
+        onNo={() => {
+          setPianoModalVisible(false);
+          rejoinFirstWithPiano(false);
+        }}
       />
     </AppScreen>
   );

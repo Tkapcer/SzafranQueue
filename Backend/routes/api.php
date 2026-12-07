@@ -31,6 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/queue/status', [QueueController::class, 'status']);
     Route::post('/queue/accept', [QueueController::class, 'accept']);
     Route::post('/queue/reject', [QueueController::class, 'reject']);
+    Route::post('/queue/rejoin-first', [QueueController::class, 'rejoinFirst']);
 
     // Tylko dla Portiera / Managera (role_id === 1)
     Route::middleware(EnsureUserIsManager::class)->group(function () {

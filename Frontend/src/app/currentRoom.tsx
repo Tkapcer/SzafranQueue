@@ -17,9 +17,14 @@ interface RoomResponse {
   status: string;
   user_id?: number | null;
   entry_time?: string | null;
+  current_user?: {
+    id: number;
+    role_id: number;
+  } | null;
 }
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
 export default function CurrentRoomScreen() {
   const router = useRouter();
@@ -31,6 +36,14 @@ export default function CurrentRoomScreen() {
 
   const isLeavingRef = useRef(false);
   const isRedirectingTimeoutRef = useRef(false);
+  const entryTimeRef = useRef<string | null>(null);
+
+  const getElapsedMs = (): number | null => {
+    if (!entryTimeRef.current) return null;
+    const entryMs = new Date(entryTimeRef.current).getTime();
+    if (Number.isNaN(entryMs)) return null;
+    return Date.now() - entryMs;
+  };
 
   const goToSessionTimeout = useCallback(() => {
     if (isLeavingRef.current || isRedirectingTimeoutRef.current) return;
@@ -38,9 +51,27 @@ export default function CurrentRoomScreen() {
     router.replace({ pathname: '/timeout', params: { reason: 'session' } });
   }, [router]);
 
+  const goToKickedTimeout = useCallback(() => {
+    if (isLeavingRef.current || isRedirectingTimeoutRef.current) return;
+    isRedirectingTimeoutRef.current = true;
+
+    const elapsedMs = getElapsedMs();
+    const isUnder15Min = elapsedMs === null ? true : elapsedMs < FIFTEEN_MINUTES_MS;
+
+    router.replace({
+      pathname: '/timeout',
+      params: {
+        reason: 'kicked',
+        under15Min: isUnder15Min ? '1' : '0',
+      },
+    });
+  }, [router]);
+
   const isStudentSessionExpired = (user: CurrentUser, room: RoomResponse): boolean => {
-    if (user.role_id !== 2 || !room.entry_time) return false;
-    const entryMs = new Date(room.entry_time).getTime();
+    if (user.role_id !== 2) return false;
+    const sourceTime = room.entry_time ?? entryTimeRef.current;
+    if (!sourceTime) return false;
+    const entryMs = new Date(sourceTime).getTime();
     if (Number.isNaN(entryMs)) return false;
     return Date.now() - entryMs >= TWO_HOURS_MS;
   };
@@ -57,8 +88,11 @@ export default function CurrentRoomScreen() {
     } catch (error: any) {
       const status = error?.response?.status;
       if (currentUser?.role_id === 2 && (status === 403 || status === 404 || status === 409 || status === 422)) {
-        isRedirectingTimeoutRef.current = true;
-        router.replace({ pathname: '/timeout', params: { reason: 'session' } });
+        if (isStudentSessionExpired(currentUser, { id: Number(roomId), status: 'free' })) {
+          goToSessionTimeout();
+        } else {
+          goToKickedTimeout();
+        }
         return;
       }
       console.error('Error while leaving the room:', error);
@@ -83,6 +117,10 @@ export default function CurrentRoomScreen() {
         const response = await api.get<RoomResponse>(`/rooms/${roomId}`);
         const room = response.data;
 
+        if (room.entry_time) {
+          entryTimeRef.current = room.entry_time;
+        }
+
         if (isStudentSessionExpired(parsedUser, room)) {
           goToSessionTimeout();
           return;
@@ -90,15 +128,9 @@ export default function CurrentRoomScreen() {
 
         if (room.status !== 'occupied' || room.user_id !== parsedUser.id) {
           if (parsedUser.role_id === 2) {
-            goToSessionTimeout();
+            goToKickedTimeout();
             return;
           }
-          Alert.alert('No access', 'You are not assigned to this room.');
-          router.replace('/home');
-          return;
-        }
-
-        if (room.status !== 'occupied' || room.user_id !== parsedUser.id) {
           Alert.alert('No access', 'You are not assigned to this room.');
           router.replace('/home');
           return;
@@ -116,7 +148,7 @@ export default function CurrentRoomScreen() {
     } else {
       router.replace('/home');
     }
-  }, [roomId, router, goToSessionTimeout]);
+  }, [roomId, router, goToSessionTimeout, goToKickedTimeout]);
 
   // 2. Cykliczny sygnał życia (Heartbeat) + kontrola limitu czasu sesji co 30 sekund
   useEffect(() => {
@@ -130,6 +162,10 @@ export default function CurrentRoomScreen() {
         const response = await api.get<RoomResponse>(`/rooms/${roomId}`);
         const room = response.data;
 
+        if (room.entry_time) {
+          entryTimeRef.current = room.entry_time;
+        }
+
         if (isStudentSessionExpired(currentUser, room)) {
           goToSessionTimeout();
           return;
@@ -137,7 +173,7 @@ export default function CurrentRoomScreen() {
 
         if (room.status !== 'occupied' || room.user_id !== currentUser.id) {
           if (currentUser.role_id === 2) {
-            goToSessionTimeout();
+            goToKickedTimeout();
           } else {
             Alert.alert('Session ended', 'You are no longer assigned to this room.');
             router.replace('/home');
@@ -154,7 +190,7 @@ export default function CurrentRoomScreen() {
     const interval = setInterval(sendHeartbeatAndCheckSession, 30000); // 30 sekund
 
     return () => clearInterval(interval);
-  }, [isValidating, roomId, currentUser, goToSessionTimeout, router]);
+  }, [isValidating, roomId, currentUser, goToSessionTimeout, goToKickedTimeout, router]);
 
   // 3. Blokada cofania (Hardware Back w Androidzie i przycisk w przeglądarce)
   useEffect(() => {

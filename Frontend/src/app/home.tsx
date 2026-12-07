@@ -5,11 +5,12 @@ import { storage } from '@/services/storage';
 import { Box } from '@/components/ui/box';
 import { Center } from '@/components/ui/center';
 import { Spinner } from '@/components/ui/spinner';
-import { ScrollView, Alert, Platform } from 'react-native';
+import { ScrollView, Alert } from 'react-native';
 
 import {
   AppScreen, AppLoadingScreen, AppHeading, AppText, AppButton, AppCard, AppRow,
 } from '@/components/app';
+import { AppConfirmModal } from '@/components/app/AppConfirmModal';
 
 import { api } from '@/services/api';
 
@@ -41,6 +42,7 @@ export default function HomeScreen() {
   const [reservingRoomId, setReservingRoomId] = useState<number | null>(null);
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [pianoModalVisible, setPianoModalVisible] = useState(false);
 
   const loadData = async () => {
     try {
@@ -88,7 +90,7 @@ export default function HomeScreen() {
   };
 
   const getRoleName = (roleId: number) => {
-    switch(roleId) {
+    switch (roleId) {
       case 1: return 'Manager';
       case 2: return 'Student';
       case 3: return 'Lecturer';
@@ -108,7 +110,7 @@ export default function HomeScreen() {
     } catch (error: any) {
       console.error('Reserve room error:', error);
       Alert.alert('Błąd', error.response?.data?.message || 'Nie udało się zająć sali.');
-      loadData(); // Odśwież dane na wypadek, gdyby ktoś zajął ją chwilę wcześniej
+      loadData();
     } finally {
       setReservingRoomId(null);
     }
@@ -120,22 +122,6 @@ export default function HomeScreen() {
       router.push('/queue');
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.message || 'Failed to join the queue.');
-    }
-  };
-
-  const onJoinQueue = () => {
-    if (Platform.OS === 'web') {
-      const wantsPiano = window.confirm('Do you need a room with a piano?');
-      joinQueueWithPreference(wantsPiano);
-    } else {
-      Alert.alert(
-        'Piano preference',
-        'Do you need a room with a piano?',
-        [
-          { text: 'No', onPress: () => joinQueueWithPreference(false) },
-          { text: 'Yes', onPress: () => joinQueueWithPreference(true) },
-        ]
-      );
     }
   };
 
@@ -154,10 +140,19 @@ export default function HomeScreen() {
   const isAnyFree = filteredRooms.some((room) => canBook(room));
   const isAnyOpen = filteredRooms.some((room) => room.is_open);
 
-  // Sprawdzamy, czy istnieje jakakolwiek otwarta sala z pianinem oraz czy chociaż jedna z nich jest dostępna dla tego usera
   const openPianoRooms = filteredRooms.filter((room) => room.is_open && room.has_piano);
   const isAnyPianoFree = openPianoRooms.some((room) => canBook(room));
   const canQueueForPianoOnly = isAnyFree && openPianoRooms.length > 0 && !isAnyPianoFree;
+
+  const onJoinQueue = () => {
+    // Gdy wolne są sale (np. bez pianina), a otwarte sale z pianinem są zajęte – zawsze zgłaszamy potrzebę pianina bez pytania
+    if (canQueueForPianoOnly) {
+      joinQueueWithPreference(true);
+      return;
+    }
+
+    setPianoModalVisible(true);
+  };
 
   return (
     <AppScreen variant="list">
@@ -269,6 +264,22 @@ export default function HomeScreen() {
         variant="secondary"
         loading={isLoggingOut}
         onPress={onLogout}
+      />
+
+      <AppConfirmModal
+        visible={pianoModalVisible}
+        title="Piano preference"
+        message="Do you need a room with a piano?"
+        yesLabel="Yes"
+        noLabel="No"
+        onYes={() => {
+          setPianoModalVisible(false);
+          joinQueueWithPreference(true);
+        }}
+        onNo={() => {
+          setPianoModalVisible(false);
+          joinQueueWithPreference(false);
+        }}
       />
     </AppScreen>
   );

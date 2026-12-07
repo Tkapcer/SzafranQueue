@@ -92,7 +92,7 @@ export default function QueueScreen() {
     }
   };
 
-  const handleReject = async () => {
+  const handleLeaveOrReject = async () => {
     if (isSubmitting) return;
 
     try {
@@ -100,7 +100,7 @@ export default function QueueScreen() {
       await api.post('/queue/reject');
       router.replace('/home');
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.message || 'Could not reject room.');
+      Alert.alert('Error', error.response?.data?.message || 'Could not leave queue.');
       setIsSubmitting(false);
     }
   };
@@ -138,7 +138,7 @@ export default function QueueScreen() {
             variant="secondary"
             className="w-full"
             disabled={isSubmitting}
-            onPress={handleReject}
+            onPress={handleLeaveOrReject}
           />
         </AppCard>
       ) : (
@@ -155,10 +155,20 @@ export default function QueueScreen() {
       <AppButton
         title="Refresh"
         variant="secondary"
-        className="w-full"
+        className="w-full mb-3"
         disabled={isSubmitting}
         onPress={checkQueueStatus}
       />
+
+      {!offeredRoom && (
+        <AppButton
+          title="Leave queue"
+          variant="secondary"
+          className="w-full"
+          loading={isSubmitting}
+          onPress={handleLeaveOrReject}
+        />
+      )}
     </AppScreen>
   );
 }

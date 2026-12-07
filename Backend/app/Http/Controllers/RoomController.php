@@ -44,7 +44,8 @@ class RoomController extends Controller
     public function show(Room $room)
     {
         $this->releaseExpiredRooms();
-        return $room;
+
+        return $room->fresh()->load('currentUser:id,role_id');
     }
 
     public function update(Request $request, Room $room)
