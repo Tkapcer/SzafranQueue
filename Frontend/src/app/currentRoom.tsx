@@ -1,6 +1,7 @@
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { Alert, BackHandler, Platform } from 'react-native';
+import { Alert, AppState, BackHandler, Platform } from 'react-native';
+import { echo } from '../lib/echo';
 import { storage } from '@/services/storage';
 import { api } from '@/services/api';
 import {
@@ -150,7 +151,44 @@ export default function CurrentRoomScreen() {
     }
   }, [roomId, router, goToSessionTimeout, goToKickedTimeout]);
 
-  // 2. Cykliczny sygnał życia (Heartbeat) + kontrola limitu czasu sesji co 30 sekund
+  // 2. Funkcja sprawdzająca stan sali (używana przez Reverb, AppState i Heartbeat)
+  const checkRoomSession = useCallback(async () => {
+    if (!roomId || !currentUser || isLeavingRef.current || isRedirectingTimeoutRef.current) {
+      return;
+    }
+
+    try {
+      const response = await api.get<RoomResponse>(`/rooms/${roomId}`);
+      const room = response.data;
+
+      if (isLeavingRef.current || isRedirectingTimeoutRef.current) return;
+
+      if (room.entry_time) {
+        entryTimeRef.current = room.entry_time;
+      }
+
+      if (isStudentSessionExpired(currentUser, room)) {
+        goToSessionTimeout();
+        return;
+      }
+
+      if (room.status !== 'occupied' || room.user_id !== currentUser.id) {
+        if (currentUser.role_id === 2) {
+          goToKickedTimeout();
+        } else {
+          Alert.alert('Session ended', 'You are no longer assigned to this room.');
+          router.replace('/home');
+        }
+      }
+    } catch (err) {
+      console.warn('Error while checking room session:', err);
+    }
+  }, [roomId, currentUser, goToSessionTimeout, goToKickedTimeout, router]);
+
+  const checkRoomSessionRef = useRef(checkRoomSession);
+  checkRoomSessionRef.current = checkRoomSession;
+
+  // 2a. Cykliczny sygnał życia (Heartbeat) co 30 sekund
   useEffect(() => {
     if (isValidating || !roomId || !currentUser) return;
 
@@ -159,29 +197,12 @@ export default function CurrentRoomScreen() {
 
       try {
         await api.post(`/rooms/${roomId}/heartbeat`);
-        const response = await api.get<RoomResponse>(`/rooms/${roomId}`);
-        const room = response.data;
-
-        if (room.entry_time) {
-          entryTimeRef.current = room.entry_time;
-        }
-
-        if (isStudentSessionExpired(currentUser, room)) {
-          goToSessionTimeout();
-          return;
-        }
-
-        if (room.status !== 'occupied' || room.user_id !== currentUser.id) {
-          if (currentUser.role_id === 2) {
-            goToKickedTimeout();
-          } else {
-            Alert.alert('Session ended', 'You are no longer assigned to this room.');
-            router.replace('/home');
-          }
-        }
       } catch (err) {
-        console.warn('Error while sending heartbeat / checking room:', err);
+        console.warn('Heartbeat rejected or failed:', err);
       }
+
+      // Zawsze sprawdzamy stan sali, nawet jeśli heartbeat zwrócił 403 (np. po kicku)
+      await checkRoomSessionRef.current();
     };
 
     // Wyślij pierwszy od razu
@@ -190,7 +211,30 @@ export default function CurrentRoomScreen() {
     const interval = setInterval(sendHeartbeatAndCheckSession, 30000); // 30 sekund
 
     return () => clearInterval(interval);
-  }, [isValidating, roomId, currentUser, goToSessionTimeout, goToKickedTimeout, router]);
+  }, [isValidating, roomId, currentUser]);
+
+  // 2b. Natychmiastowa reakcja na zmianę stanu sali przez Reverb i powrót z tła
+  useEffect(() => {
+    if (isValidating || !roomId || !currentUser) return;
+
+    const channel = echo.channel('queue');
+    const handleQueueUpdate = () => {
+      checkRoomSessionRef.current();
+    };
+
+    channel.listen('.queue.updated', handleQueueUpdate);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        checkRoomSessionRef.current();
+      }
+    });
+
+    return () => {
+      channel.stopListening('.queue.updated', handleQueueUpdate);
+      appStateSub.remove();
+    };
+  }, [isValidating, roomId, currentUser]);
 
   // 3. Blokada cofania (Hardware Back w Androidzie i przycisk w przeglądarce)
   useEffect(() => {
@@ -199,19 +243,19 @@ export default function CurrentRoomScreen() {
     // Android: kliknięcie wstecz pyta o zwolnienie sali
     const onBackPress = () => {
       Alert.alert(
-        'Leaving Room',
-        'Do you want to release the room and return to the list?',
-        [
-          { text: 'Stay', style: 'cancel' },
-          { text: 'Release and Exit', style: 'destructive', onPress: releaseRoom },
-        ]
+          'Leaving Room',
+          'Do you want to release the room and return to the list?',
+          [
+            { text: 'Stay', style: 'cancel' },
+            { text: 'Release and Exit', style: 'destructive', onPress: releaseRoom },
+          ]
       );
       return true; // blokuje domyślne cofnięcie
     };
 
     const backHandlerSubscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      onBackPress
+        'hardwareBackPress',
+        onBackPress
     );
 
     // Przeglądarka (Web): blokada przycisku wstecz w historii
@@ -236,13 +280,13 @@ export default function CurrentRoomScreen() {
         // navigator.sendBeacon wysyła zapytanie POST w tle nawet w trakcie zamykania okna
         const token = localStorage.getItem('userToken');
         const baseUrl = process.env.EXPO_PUBLIC_DEV_IP
-          ? `http://${process.env.EXPO_PUBLIC_DEV_IP}:8000/api`
-          : 'http://127.0.0.1:8000/api';
+            ? `http://${process.env.EXPO_PUBLIC_DEV_IP}:8000/api`
+            : 'http://127.0.0.1:8000/api';
 
         // Wysyłamy żądanie bez czekania na odpowiedź
         if (navigator.sendBeacon) {
           navigator.sendBeacon(
-            `${baseUrl}/rooms/${roomId}/leave?token=${token}`
+              `${baseUrl}/rooms/${roomId}/leave?token=${token}`
           );
         }
       };

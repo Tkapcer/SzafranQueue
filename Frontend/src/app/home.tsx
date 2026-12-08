@@ -1,11 +1,13 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { storage } from '@/services/storage';
 
 import { Box } from '@/components/ui/box';
 import { Center } from '@/components/ui/center';
 import { Spinner } from '@/components/ui/spinner';
-import { ScrollView, Alert } from 'react-native';
+import { ScrollView, Alert, AppState } from 'react-native';
+
+import { echo } from '../lib/echo';
 
 import {
   AppScreen, AppLoadingScreen, AppHeading, AppText, AppButton, AppCard, AppRow,
@@ -44,12 +46,14 @@ export default function HomeScreen() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [pianoModalVisible, setPianoModalVisible] = useState(false);
 
-  const loadData = async () => {
+  const loadData = async (silent = false) => {
     try {
-      setIsLoading(true);
-      const userDataString = await storage.getItem('userData');
-      if (userDataString) {
-        setUser(JSON.parse(userDataString));
+      if (!silent) {
+        setIsLoading(true);
+        const userDataString = await storage.getItem('userData');
+        if (userDataString) {
+          setUser(JSON.parse(userDataString));
+        }
       }
 
       const response = await api.get<Room[]>('/rooms');
@@ -57,13 +61,36 @@ export default function HomeScreen() {
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
       setIsRoomsLoading(false);
     }
   };
 
+  const loadDataRef = useRef(loadData);
+  loadDataRef.current = loadData;
+
   useEffect(() => {
     loadData();
+
+    const channel = echo.channel('queue');
+    const handleQueueUpdate = () => {
+      loadDataRef.current(true);
+    };
+
+    channel.listen('.queue.updated', handleQueueUpdate);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        loadDataRef.current(true);
+      }
+    });
+
+    return () => {
+      channel.stopListening('.queue.updated', handleQueueUpdate);
+      appStateSub.remove();
+    };
   }, []);
 
   const onLogout = async () => {
@@ -81,6 +108,7 @@ export default function HomeScreen() {
     } catch (error) {
       console.log('Error logging out:', error);
     } finally {
+      echo.leave('queue');
       await storage.deleteItem('userToken');
       await storage.deleteItem('userData');
 
@@ -110,7 +138,7 @@ export default function HomeScreen() {
     } catch (error: any) {
       console.error('Reserve room error:', error);
       Alert.alert('Błąd', error.response?.data?.message || 'Nie udało się zająć sali.');
-      loadData();
+      loadData(true);
     } finally {
       setReservingRoomId(null);
     }
@@ -133,8 +161,8 @@ export default function HomeScreen() {
   const isLecturer = user?.role_id === 3;
 
   const canBook = (room: Room) =>
-    room.status === 'free' ||
-    (isLecturer && room.status === 'occupied' && room.current_user?.role_id === 2);
+      room.status === 'free' ||
+      (isLecturer && room.status === 'occupied' && room.current_user?.role_id === 2);
 
   const filteredRooms = rooms.filter((room) => room.is_open || isManager);
   const isAnyFree = filteredRooms.some((room) => canBook(room));

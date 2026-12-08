@@ -28,7 +28,7 @@ services:
     # Instaluje paczki, robi migracje i odpala serwer na host 0.0.0.0
     command: >
       sh -c "
-      if [ ! -f vendor/autoload.php ]; then composer install; fi;
+      composer install --no-interaction --prefer-dist;
       if ! grep -q '^APP_KEY=base64' .env; then php artisan key:generate; fi;
       
       php artisan migrate --force;
@@ -41,6 +41,25 @@ services:
       
       php artisan serve --host=0.0.0.0 --port=8000"
 
+  reverb:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: my_reverb
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+    volumes:
+      - ./backend:/var/www/html
+      - ./.env:/var/www/html/.env
+      - vendor_data:/var/www/html/vendor
+    command: >
+      sh -c "
+      until [ -f vendor/autoload.php ]; do sleep 2; done;
+      php artisan reverb:start --host=0.0.0.0 --port=8080 --debug"
+      
 volumes:
   db_data:
   app_flags:

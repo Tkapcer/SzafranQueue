@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\QueueUpdated;
 use App\Models\QueueEntry;
 use App\Models\Room;
 use Illuminate\Http\Request;
@@ -85,6 +86,8 @@ class QueueController extends Controller
                 'offered_room_id' => null,
             ]);
         });
+
+        event(new QueueUpdated());
 
         return response()->json([
             'entry' => $entry,
@@ -322,6 +325,8 @@ class QueueController extends Controller
             return response()->json(['message' => 'Brak aktywnej oferty sali lub oferta wygasła.'], 422);
         }
 
+        event(new QueueUpdated());
+
         return response()->json([
             'message' => 'Zaakceptowano salę.',
             'room' => $room,
@@ -332,7 +337,7 @@ class QueueController extends Controller
     {
         $user = $request->user();
 
-        DB::transaction(function () use ($user) {
+        $changed = DB::transaction(function () use ($user) {
             $entry = QueueEntry::where('user_id', $user->id)->lockForUpdate()->first();
             if (!$entry) {
                 return;
@@ -358,6 +363,10 @@ class QueueController extends Controller
                 }
             }
         });
+
+        if ($changed) {
+            event(new QueueUpdated());
+        }
 
         return response()->json(['message' => 'Odrzucono propozycję sali.']);
     }

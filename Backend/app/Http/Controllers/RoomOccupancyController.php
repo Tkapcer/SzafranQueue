@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\QueueUpdated;
 use App\Models\Room;
 use Illuminate\Http\Request;
 
 class RoomOccupancyController extends Controller
-{             
+{
     public function occupy(Request $request, Room $room)
     {
-        Room::where('status', 'occupied')
+        $releasedCount = Room::where('status', 'occupied')
             ->where(function ($query) {
                 // Brak pulsu od ponad 90 sekund
                 $query->where('last_heartbeat_at', '<', now()->subSeconds(90))
@@ -37,6 +38,10 @@ class RoomOccupancyController extends Controller
             && $room->currentUser?->role_id === 2;
 
         if (!$room->is_open || (!$isFree && !$lecturerOverridesStudent)) {
+            if ($releasedCount > 0) {
+                event(new QueueUpdated());
+            }
+
             return response()->json(['message' => 'Sala jest już zajęta lub zamknięta.'], 409);
         }
 
@@ -48,6 +53,8 @@ class RoomOccupancyController extends Controller
             'pending_user_id' => null,
             'pending_until' => null,
         ]);
+
+        event(new QueueUpdated());
 
         return response()->json(['message' => 'Pomyślnie zajęto salę.', 'room' => $room]);
     }
@@ -64,6 +71,8 @@ class RoomOccupancyController extends Controller
             'user_id' => null,
             'entry_time' => null,
         ]);
+
+        event(new QueueUpdated());
 
         return response()->json([
             'message' => 'Pomyślnie zwolniono salę.',

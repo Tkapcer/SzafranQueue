@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\QueueUpdated;
 use App\Models\Room;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class RoomController extends Controller
     public function store(Request $request)
     {
         abort_unless($request->user()?->role_id === 1, 403, 'Forbidden');
-        
+
         $validated = $request->validate([
             'number' => 'required|string|unique:room,number',
             'has_piano' => 'boolean',
@@ -37,6 +38,8 @@ class RoomController extends Controller
         ]);
 
         $room = Room::create($validated);
+
+        event(new QueueUpdated());
 
         return response()->json($room, 201);
     }
@@ -56,6 +59,8 @@ class RoomController extends Controller
             'is_open' => 'boolean',
         ]);
 
+        event(new QueueUpdated());
+
         $room->update($validated);
 
         return response()->json($room);
@@ -64,6 +69,8 @@ class RoomController extends Controller
     public function destroy(Room $room)
     {
         $room->delete();
+
+        event(new QueueUpdated());
 
         return response()->json(['message' => 'Room deleted successfully']);
     }
@@ -81,6 +88,8 @@ class RoomController extends Controller
             'pending_user_id' => null,
             'pending_until' => null,
         ]);
+
+        event(new QueueUpdated());
 
         return response()->json(['message' => 'User kicked from room successfully']);
     }
@@ -102,12 +111,14 @@ class RoomController extends Controller
             'pending_until' => null,
         ]);
 
+        event(new QueueUpdated());
+
         return response()->json(['message' => 'User assigned to room successfully']);
     }
 
     private function releaseExpiredRooms(): void
     {
-        Room::where('status', 'occupied')
+        $releasedCount = Room::where('status', 'occupied')
             ->where(function ($query) {
                 $query->where('last_heartbeat_at', '<', now()->subSeconds(90))
                     ->orWhere(function ($sub) {
@@ -121,5 +132,9 @@ class RoomController extends Controller
                 'entry_time' => null,
                 'last_heartbeat_at' => null,
             ]);
+
+        if ($releasedCount > 0) {
+            event(new QueueUpdated());
+        }
     }
 }

@@ -11,8 +11,7 @@ System monitorujący zapełnienie sal ćwiczeniowych i umożliwiający zapisanie
 
 ## Instrukcja Uruchomienia
 
-Ten projekt wykorzystuje architekturę hybrydową: backend działa w konteneryzowanym środowisku Docker (Laravel + PostgreSQL), natomiast frontend to aplikacja mobilna napisana w React Native (Expo).
-
+Ten projekt wykorzystuje architekturę hybrydową: backend działa w konteneryzowanym środowisku Docker (Laravel + PostgreSQL + Laravel Reverb do aktualizacji w czasie rzeczywistym przez WebSockets), natomiast frontend to aplikacja mobilna napisana w React Native (Expo).
 ## Wymagania wstępne
 
 Aby uruchomić projekt na systemie Windows, upewnij się, że masz zainstalowane następujące narzędzia:
@@ -26,11 +25,13 @@ Aby uruchomić projekt na systemie Windows, upewnij się, że masz zainstalowane
 W środowisku Windows cały proces instalacji zależności, konfiguracji środowiska i uruchamiania serwerów został zautomatyzowany w jednym pliku.
 
 ### Zalecane
-Jeśli chcesz wprowadzić swoje ustawienia dla bazy danych (np. hasło) lub sposoby funkcjonowania frameworka Laravel wykonaj następujące czynności
-1. Skopiuj plik `.env.example` do pliku `.env` w głównym folderze projektu
-2. Dokonaj odpowiednich modyfikacji zmiennych 
+Jeśli chcesz wprowadzić własne ustawienia środowiska (np. hasło do bazy lub adres IP do testów na telefonie), wykonaj następujące czynności:
+1. Skopiuj plik `.env.example` do `.env` w głównym folderze projektu oraz `frontend/.env.example` do `frontend/.env`.
+2. Dokonaj odpowiednich modyfikacji zmiennych.
 
-\*Uwaga: Jeśli używasz serwera PostgreSQL w środowisku hosta na domyślnym porcie zmień wartość `EXTERNAL_POSTGRES_PORT` na inną
+*Uwaga:*
+- Jeśli używasz lokalnego PostgreSQL na domyślnym porcie, zmień wartość `EXTERNAL_POSTGRES_PORT` w głównym `.env`.
+- Jeśli testujesz aplikację na fizycznym telefonie w Expo Go, ustaw w `frontend/.env` lokalny adres IP swojego komputera w sieci Wi-Fi jako `EXPO_PUBLIC_REVERB_HOST` (zamiast `localhost`), żeby działało odświeżanie kolejki na żywo.
 
 ### Uruchom plik `start.bat`
 
@@ -39,18 +40,21 @@ Jeśli chcesz wprowadzić swoje ustawienia dla bazy danych (np. hasło) lub spos
 ```
 
 **Co dokładnie zrobi ten skrypt?**
-- Sprawdzi, czy istnieje plik `.env` (jeśli nie, skopiuje go z `.env.example`).
-- Uruchomi w tle kontenery Dockera dla bazy PostgreSQL i Laravela.
-- Wejdzie do folderu `frontend` i zaktualizuje/zainstaluje potrzebne paczki (`npm install`).
+- Sprawdzi, czy istnieją pliki .env oraz frontend/.env (jeśli nie, skopiuje je z odpowiednich plików .env.example).
+- Uruchomi w tle kontenery Dockera dla bazy PostgreSQL, API Laravela oraz serwera WebSocket (Laravel Reverb).
+- Wejdzie do folderu frontend i zaktualizuje/zainstaluje potrzebne paczki (npm install).
 - Uruchomi serwer Expo.
-- Uruchomi osobne okno terminala z podglądem logów Laravela
+- Otworzy osobne okno terminala z podglądem logów Laravela oraz Reverba.
 
 Na końcu w terminalu pojawi się duży kod QR. Zeskanuj go aplikacją **Expo Go** na swoim telefonie, aby otworzyć aplikację!
 
 ## Adres aplikacji
 
-- **Backend (API):** Aplikacja serwerowa działa lokalnie pod adresem `http://localhost:8000`
-- **Frontend:** 
+## Adres aplikacji
+
+- **Backend (API):** `http://localhost:8000`
+- **WebSockets (Laravel Reverb):** `ws://localhost:8080`
+- **Frontend:**
   - Dostępna na urządzeniu mobilnym po zeskanowaniu kodu QR w aplikacji Expo Go.
   - Wersja przeglądarkowa dostępna pod adresem `http://localhost:8081`
 
@@ -139,6 +143,11 @@ Gdy kończysz pracę, możesz zamknąć serwer Expo skrótem `Ctrl + C` w termin
 ```bash
 docker-compose down
 ```
+
+**Brak odświeżania kolejki na żywo (WebSockets / Reverb):**
+Jeśli uruchamiałeś projekt przed dodaniem Laravel Reverb, upewnij się, że masz w głównym `.env` ustawione `BROADCAST_CONNECTION=reverb` oraz sekcję `REVERB_*` z `.env.example`, a w `frontend/.env` zmienne `EXPO_PUBLIC_REVERB_*` z `frontend/.env.example`. Logi samego serwera WebSocket sprawdzisz poleceniem:
+```bash
+docker logs -f my_reverb
 
 ## Ciągła integracja
 

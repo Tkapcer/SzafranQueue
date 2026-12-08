@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState, useCallback } from 'react';
-import { Alert } from 'react-native';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { Alert, AppState } from 'react-native';
+import { echo } from '../lib/echo';
 
 import {
   AppScreen,
@@ -27,6 +28,7 @@ interface QueueEntry {
   priority_level: number;
   status: 'waiting' | 'offered';
   offered_room_id: number | null;
+  offered_at?: string | null;
 }
 
 export default function QueueScreen() {
@@ -38,11 +40,17 @@ export default function QueueScreen() {
   const [offeredRoom, setOfferedRoom] = useState<OfferedRoom | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const isSubmittingRef = useRef(false);
+
   const checkQueueStatus = useCallback(async () => {
+    if (isSubmittingRef.current) return;
+
     try {
       setErrorMessage('');
       const response = await api.get('/queue/status');
       const data = response.data;
+
+      if (isSubmittingRef.current) return;
 
       if (!data.in_queue) {
         if (data.expired_reason === 'offer_expired') {
@@ -66,14 +74,56 @@ export default function QueueScreen() {
     }
   }, [router]);
 
+  const checkQueueStatusRef = useRef(checkQueueStatus);
+  checkQueueStatusRef.current = checkQueueStatus;
+
   useEffect(() => {
-    checkQueueStatus();
-  }, [checkQueueStatus]);
+    checkQueueStatusRef.current();
+
+    const channel = echo.channel('queue');
+    const handleQueueUpdate = () => {
+      if (!isSubmittingRef.current) {
+        checkQueueStatusRef.current();
+      }
+    };
+
+    channel.listen('.queue.updated', handleQueueUpdate);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && !isSubmittingRef.current) {
+        checkQueueStatusRef.current();
+      }
+    });
+
+    return () => {
+      channel.stopListening('.queue.updated', handleQueueUpdate);
+      appStateSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!offeredRoom) return;
+
+    let delayMs = 61000;
+    if (entry?.offered_at) {
+      const offeredMs = new Date(entry.offered_at).getTime();
+      if (!Number.isNaN(offeredMs)) {
+        delayMs = Math.max(1000, offeredMs + 61000 - Date.now());
+      }
+    }
+
+    const timer = setTimeout(() => {
+      checkQueueStatusRef.current();
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [offeredRoom, entry?.offered_at]);
 
   const handleAccept = async () => {
-    if (!offeredRoom || isSubmitting) return;
+    if (!offeredRoom || isSubmittingRef.current) return;
 
     try {
+      isSubmittingRef.current = true;
       setIsSubmitting(true);
       await api.post('/queue/accept');
 
@@ -85,23 +135,25 @@ export default function QueueScreen() {
         },
       });
     } catch (error: any) {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
       Alert.alert('Error', error.response?.data?.message || 'Could not accept room.');
       await checkQueueStatus();
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
   const handleLeaveOrReject = async () => {
-    if (isSubmitting) return;
+    if (isSubmittingRef.current) return;
 
     try {
+      isSubmittingRef.current = true;
       setIsSubmitting(true);
       await api.post('/queue/reject');
       router.replace('/home');
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.message || 'Could not leave queue.');
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
+      Alert.alert('Error', error.response?.data?.message || 'Could not leave queue.');
     }
   };
 

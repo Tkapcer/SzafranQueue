@@ -67,6 +67,7 @@ services:
       CACHE_STORE: array
       QUEUE_CONNECTION: sync
       PHP_CLI_SERVER_WORKERS: 4
+      BROADCAST_CONNECTION: log
     command: >
       sh -c "
       if [ ! -f vendor/autoload.php ]; then composer install; fi &&
