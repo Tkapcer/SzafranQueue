@@ -192,6 +192,13 @@ export default function HomeScreen() {
           <AppHeading variant="value">{user.name} {user.surname}</AppHeading>
           <AppText variant="muted">Role:</AppText>
           <AppHeading variant="value">{getRoleName(user.role_id)}</AppHeading>
+
+            <AppButton
+              title="Edit account"
+              variant="secondary"
+              className="w-full mb-4"
+              onPress={() => router.push('/profile')}
+            />
         </AppCard>
       ) : (
         <AppText variant="error" className="mb-5">Failed to load profile.</AppText>

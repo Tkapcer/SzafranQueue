@@ -7,6 +7,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserIsManager;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\QueueController;
+use App\Http\Controllers\ProfileController;
 
 // Trasy publiczne (nie wymagają tokenu)
 Route::post('/login', [ApiAuthController::class, 'login']);
@@ -32,6 +33,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/queue/accept', [QueueController::class, 'accept']);
     Route::post('/queue/reject', [QueueController::class, 'reject']);
     Route::post('/queue/rejoin-first', [QueueController::class, 'rejoinFirst']);
+
+    // Profil użytkownika
+    Route::put('/profile', [ProfileController::class, 'update']);
+    Route::put('/profile/password', [ProfileController::class, 'password'])->middleware('throttle:5,1'); //rate limiting - 5 prób na minutę
 
     // Tylko dla Portiera / Managera (role_id === 1)
     Route::middleware(EnsureUserIsManager::class)->group(function () {
