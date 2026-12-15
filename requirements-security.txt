@@ -1,0 +1,12 @@
+# Backend (Laravel / PHP) - SAST & SCA
+php==8.2.36
+composer==2.11.3 # wbudowane narzędzie SCA: composer audit
+phpstan/phpstan==2.4.0
+larastan/larastan==3.16.0
+
+# Frontend (React Native / Expo) - SAST & SCA
+node==24.22.1
+npm==11.19.1 # wbudowane narzędzie SCA: npm audit
+eslint==10.17.0
+eslint-plugin-security==4.2.1
+typescript==6.0.3

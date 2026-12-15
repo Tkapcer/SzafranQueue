@@ -1,7 +1,9 @@
 <?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Room extends Model
 {
@@ -28,12 +30,18 @@ class Room extends Model
         'last_heartbeat_at' => 'datetime',
     ];
 
-    public function currentUser()
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function currentUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function pendingUser()
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function pendingUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'pending_user_id');
     }

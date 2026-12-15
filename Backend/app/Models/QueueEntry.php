@@ -27,11 +27,17 @@ class QueueEntry extends Model
         'created_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /**
+     * @return BelongsTo<Room, $this>
+     */
     public function offeredRoom(): BelongsTo
     {
         return $this->belongsTo(Room::class, 'offered_room_id');

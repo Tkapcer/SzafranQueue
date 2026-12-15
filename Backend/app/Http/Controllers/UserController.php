@@ -2,24 +2,30 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-
 use App\Models\Path;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
     // Pobieranie listy użytkowników
-    public function index()
+    /**
+     * @return Collection<int, User>
+     */
+    public function index(): Collection
     {
         return User::with('role')->get();
     }
 
     // Dodawanie nowego użytkownika
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -37,13 +43,13 @@ class UserController extends Controller
     }
 
     // Pobieranie jednego użytkownika
-    public function show(User $user)
+    public function show(User $user): User
     {
         return $user->load('role');
     }
 
     // Edycja użytkownika
-    public function update(Request $request, User $user)
+    public function update(Request $request, User $user): JsonResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -71,7 +77,7 @@ class UserController extends Controller
     }
 
     // Usuwanie użytkownika
-    public function destroy(User $user)
+    public function destroy(User $user): JsonResponse
     {
         if ($user->role_id == 1) {
             return response()->json([
@@ -87,7 +93,16 @@ class UserController extends Controller
     }
 
     // Pobieranie listy użytkowników oczekujących na zatwierdzenie
-    public function pending()
+    /**
+     * @return SupportCollection<int, array{
+     *     id: int,
+     *     name: string,
+     *     surname: string,
+     *     email: string,
+     *     documents: SupportCollection<int, array{id: int, is_pdf: bool, url: string}>
+     * }>
+     */
+    public function pending(): SupportCollection
     {
         return User::where('is_approved', false)
             ->where('role_id', '!=', 1)
@@ -109,21 +124,21 @@ class UserController extends Controller
     }
 
     // Pobieranie zdjęcia legitymacji
-    public function idCard(Path $path)
+    public function idCard(Path $path): StreamedResponse
     {
         abort_unless(Storage::exists($path->id_card_path), 404);
         return Storage::response($path->id_card_path);
     }
 
     // Zatwierdzanie użytkownika
-    public function approve(User $user)
+    public function approve(User $user): JsonResponse
     {
         $user->update(['is_approved' => true]);
         return response()->json(['message' => 'ok']);
     }
 
     // Odrzucanie użytkownika
-    public function reject(User $user)
+    public function reject(User $user): JsonResponse
     {
         foreach ($user->paths as $p) {
             Storage::delete($p->id_card_path);

@@ -38,35 +38,38 @@ type IMotionViewProps = React.ComponentProps<typeof View> &
 
 const MotionView = Motion.View as React.ComponentType<IMotionViewProps>;
 
-const StyledMotionView = styled(MotionView, { className: 'style' });
-const StyledAnimatedPressable = styled(AnimatedPressable, { className: 'style' });
-const StyledScrollView = styled(ScrollView, {
-  className: 'style',
-  contentContainerClassName: 'contentContainerStyle',
-  indicatorClassName: 'indicatorStyle',
+// Workaround: niezgodność typów nativewind styled() z TS 6 / RN 0.88
+const styledAny = styled as (...args: any[]) => React.ComponentType<any>;
+
+const StyledMotionView = styledAny(MotionView, { className: 'style' });
+const StyledAnimatedPressable = styledAny(AnimatedPressable, { className: 'style' });
+const StyledScrollView = styledAny(ScrollView, {
+    className: 'style',
+    contentContainerClassName: 'contentContainerStyle',
+    indicatorClassName: 'indicatorStyle',
 });
-const StyledVirtualizedList = styled(VirtualizedList, {
-  className: 'style',
-  ListFooterComponentClassName: 'ListFooterComponentStyle',
-  ListHeaderComponentClassName: 'ListHeaderComponentStyle',
-  contentContainerClassName: 'contentContainerStyle',
-  indicatorClassName: 'indicatorStyle',
+const StyledVirtualizedList = styledAny(VirtualizedList, {
+    className: 'style',
+    ListFooterComponentClassName: 'ListFooterComponentStyle',
+    ListHeaderComponentClassName: 'ListHeaderComponentStyle',
+    contentContainerClassName: 'contentContainerStyle',
+    indicatorClassName: 'indicatorStyle',
 });
-const StyledFlatList = styled(FlatList, {
-  className: 'style',
-  ListFooterComponentClassName: 'ListFooterComponentStyle',
-  ListHeaderComponentClassName: 'ListHeaderComponentStyle',
-  columnWrapperClassName: 'columnWrapperStyle',
-  contentContainerClassName: 'contentContainerStyle',
-  indicatorClassName: 'indicatorStyle',
+const StyledFlatList = styledAny(FlatList, {
+    className: 'style',
+    ListFooterComponentClassName: 'ListFooterComponentStyle',
+    ListHeaderComponentClassName: 'ListHeaderComponentStyle',
+    columnWrapperClassName: 'columnWrapperStyle',
+    contentContainerClassName: 'contentContainerStyle',
+    indicatorClassName: 'indicatorStyle',
 });
-const StyledIcon = styled(UIIcon, {
-  className: {
-    target: 'style',
-  },
+const StyledIcon = styledAny(UIIcon, {
+    className: {
+        target: 'style',
+    },
 });
-const StyledSectionList = styled(SectionList, { className: 'style' });
-const StyledSectionHeaderText = styled(H4, { className: 'style' });
+const StyledSectionList = styledAny(SectionList, { className: 'style' });
+const StyledSectionHeaderText = styledAny(H4, { className: 'style' });
 
 export const UIActionsheet = createActionsheet({
   Root: View,

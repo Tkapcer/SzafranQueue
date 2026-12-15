@@ -7,6 +7,7 @@ use App\Http\Resources\RoleResource;
 use App\Models\Path;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
 
 class ApiAuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(Request $request): JsonResponse
     {
         // 1. Walidacja danych wejściowych
         $request->validate([
@@ -24,10 +25,10 @@ class ApiAuthController extends Controller
         ]);
 
         // 2. Wyszukanie użytkownika (pamiętaj, że model User korzysta u Ciebie z tabeli account)
-        $user = User::where('email', $request->email)->first();
+        $user = User::where('email',$request->email)->first();
 
         // 3. Weryfikacja hasła (bcrypt)
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user || !Hash::check($request->password,$user->password)) {
             return response()->json([
                 'message' => 'Invalid credentials.'
             ], 401);
@@ -46,7 +47,7 @@ class ApiAuthController extends Controller
         }
 
         // 6. Wygenerowanie tokena Sanctum
-        $token = $user->createToken('mobile-device')->plainTextToken;
+        $token =$user->createToken('mobile-device')->plainTextToken;
 
         // 7. Zwrócenie odpowiedzi dla React Native
         return response()->json([
@@ -55,7 +56,7 @@ class ApiAuthController extends Controller
         ]);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         // Revoke current token - unieważnia token, z którego przyszło zapytanie
         $request->user()->currentAccessToken()->delete();
@@ -65,9 +66,9 @@ class ApiAuthController extends Controller
         ]);
     }
 
-    public function register(RegisterRequest $request)
+    public function register(RegisterRequest $request): JsonResponse
     {
-        $data = $request->validated();
+        $data =$request->validated();
 
         $uploadedFiles = [];
 
@@ -90,8 +91,8 @@ class ApiAuthController extends Controller
             $user->save();
 
             if($request->hasFile('id_card_photo_front')) {
-                $path = $request->file('id_card_photo_front')->store('id_card_photos');
-                $uploadedFiles[] = $path;
+                $path =$request->file('id_card_photo_front')->store('id_card_photos');
+                $uploadedFiles[] =$path;
 
                 $user->paths()->create([
                     'id_card_path' => $path,
@@ -99,8 +100,8 @@ class ApiAuthController extends Controller
             }
 
             if($request->hasFile('id_card_photo_back')) {
-                $path = $request->file('id_card_photo_back')->store('id_card_photos');
-                $uploadedFiles[] = $path;
+                $path =$request->file('id_card_photo_back')->store('id_card_photos');
+                $uploadedFiles[] =$path;
 
                 $user->paths()->create([
                     'id_card_path' => $path,
@@ -117,7 +118,7 @@ class ApiAuthController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             if (!empty($uploadedFiles)) {
-                foreach ($uploadedFiles as $file) {
+                foreach ($uploadedFiles as$file) {
                     Storage::delete($file);
                 }
             }

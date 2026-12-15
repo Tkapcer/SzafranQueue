@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
-    public function update(Request $request)
+    public function update(Request $request): JsonResponse
     {
         $user = $request->user();
 
@@ -20,7 +21,7 @@ class ProfileController extends Controller
         return response()->json($user);
     }
 
-    public function password(Request $request)
+    public function password(Request $request): JsonResponse
     {
         $data = $request->validate([
             'current_password' => 'required|current_password:sanctum',
@@ -28,7 +29,7 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
-        $user->update(['password' => $data['password']]); 
+        $user->update(['password' => $data['password']]);
 
         // wylogowanie pozostałych urządzeń
         $user->tokens()->where('id', '!=', $user->currentAccessToken()->id)->delete();

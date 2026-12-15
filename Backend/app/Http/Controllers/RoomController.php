@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use App\Events\QueueUpdated;
 use App\Models\Room;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class RoomController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * @return Collection<int, Room>
+     */
+    public function index(Request $request): Collection
     {
         $this->releaseExpiredRooms();
 
@@ -27,7 +32,7 @@ class RoomController extends Controller
         return $query->where('is_open', true)->get();
     }
 
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
         abort_unless($request->user()?->role_id === 1, 403, 'Forbidden');
 
@@ -44,14 +49,14 @@ class RoomController extends Controller
         return response()->json($room, 201);
     }
 
-    public function show(Room $room)
+    public function show(Room $room): Room
     {
         $this->releaseExpiredRooms();
 
-        return $room->fresh()->load('currentUser:id,role_id');
+        return $room->refresh()->load('currentUser:id,role_id');
     }
 
-    public function update(Request $request, Room $room)
+    public function update(Request $request, Room $room): JsonResponse
     {
         $validated = $request->validate([
             'number' => 'required|string|unique:room,number,' . $room->id,
@@ -66,7 +71,7 @@ class RoomController extends Controller
         return response()->json($room);
     }
 
-    public function destroy(Room $room)
+    public function destroy(Room $room): JsonResponse
     {
         $room->delete();
 
@@ -76,7 +81,7 @@ class RoomController extends Controller
     }
 
     // metody kick i assign do zarządzania użytkownikami w salach
-    public function kick(Request $request, Room $room)
+    public function kick(Request $request, Room $room): JsonResponse
     {
         abort_unless($request->user()?->role_id === 1, 403, 'Forbidden');
 
@@ -94,7 +99,7 @@ class RoomController extends Controller
         return response()->json(['message' => 'User kicked from room successfully']);
     }
 
-    public function assign(Request $request, Room $room)
+    public function assign(Request $request, Room $room): JsonResponse
     {
         abort_unless($request->user()?->role_id === 1, 403, 'Forbidden');
 

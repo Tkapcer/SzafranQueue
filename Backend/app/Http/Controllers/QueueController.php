@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Events\QueueUpdated;
 use App\Models\QueueEntry;
 use App\Models\Room;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class QueueController extends Controller
 {
+    /*
     private function priorityForUser($user): int
     {
         return (int) $user->role_id === 3 ? 1 : 2;
@@ -27,6 +29,7 @@ class QueueController extends Controller
 
         return $query->first();
     }
+    */
 
     private function findNextEligibleEntryForRoom(Room $room): ?QueueEntry
     {
@@ -56,7 +59,7 @@ class QueueController extends Controller
         return $first && $first->id === $entry->id;
     }
 
-    public function join(Request $request)
+    public function join(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'requires_piano' => 'required|boolean',
@@ -174,7 +177,7 @@ class QueueController extends Controller
         }
     }
 
-    public function rejoinFirst(Request $request)
+    public function rejoinFirst(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'requires_piano' => 'nullable|boolean',
@@ -217,7 +220,7 @@ class QueueController extends Controller
         return response()->json(['entry' => $entry], 201);
     }
 
-    public function status(Request $request)
+    public function status(Request $request): JsonResponse
     {
         $user = $request->user();
 
@@ -286,7 +289,7 @@ class QueueController extends Controller
         return response()->json($result);
     }
 
-    public function accept(Request $request)
+    public function accept(Request $request): JsonResponse
     {
         $user = $request->user();
 
@@ -333,14 +336,14 @@ class QueueController extends Controller
         ]);
     }
 
-    public function reject(Request $request)
+    public function reject(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        $changed = DB::transaction(function () use ($user) {
+        $changed = DB::transaction(function () use ($user): bool {
             $entry = QueueEntry::where('user_id', $user->id)->lockForUpdate()->first();
             if (!$entry) {
-                return;
+                return false;
             }
 
             $roomId = $entry->offered_room_id;
@@ -362,6 +365,8 @@ class QueueController extends Controller
                     }
                 }
             }
+
+            return true;
         });
 
         if ($changed) {

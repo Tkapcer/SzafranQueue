@@ -12,6 +12,7 @@ System monitorujący zapełnienie sal ćwiczeniowych i umożliwiający zapisanie
 ## Instrukcja Uruchomienia
 
 Ten projekt wykorzystuje architekturę hybrydową: backend działa w konteneryzowanym środowisku Docker (Laravel + PostgreSQL + Laravel Reverb do aktualizacji w czasie rzeczywistym przez WebSockets), natomiast frontend to aplikacja mobilna napisana w React Native (Expo).
+
 ## Wymagania wstępne
 
 Aby uruchomić projekt na systemie Windows, upewnij się, że masz zainstalowane następujące narzędzia:
@@ -40,15 +41,13 @@ Jeśli chcesz wprowadzić własne ustawienia środowiska (np. hasło do bazy lub
 ```
 
 **Co dokładnie zrobi ten skrypt?**
-- Sprawdzi, czy istnieją pliki .env oraz frontend/.env (jeśli nie, skopiuje je z odpowiednich plików .env.example).
+- Sprawdzi, czy istnieją pliki `.env` oraz `frontend/.env` (jeśli nie, skopiuje je z odpowiednich plików `.env.example`).
 - Uruchomi w tle kontenery Dockera dla bazy PostgreSQL, API Laravela oraz serwera WebSocket (Laravel Reverb).
-- Wejdzie do folderu frontend i zaktualizuje/zainstaluje potrzebne paczki (npm install).
+- Wejdzie do folderu `frontend` i zaktualizuje/zainstaluje potrzebne paczki (`npm install`).
 - Uruchomi serwer Expo.
 - Otworzy osobne okno terminala z podglądem logów Laravela oraz Reverba.
 
 Na końcu w terminalu pojawi się duży kod QR. Zeskanuj go aplikacją **Expo Go** na swoim telefonie, aby otworzyć aplikację!
-
-## Adres aplikacji
 
 ## Adres aplikacji
 
@@ -91,11 +90,11 @@ Projekt zawiera zautomatyzowany zestaw testów uruchamiany w izolowanym środowi
 Testy obejmują weryfikację kluczowych warstw i ścieżek użytkownika w systemie:
 
 1. **Testy E2E (Playwright):**
-  - **Łączność frontendu z backendem:** weryfikacja komunikacji aplikacji webowej Expo z testowym API Laravela.
-  - **Poprawne logowanie (`POST /api/login`):** wypełnienie formularza danymi użytkownika z seedera, sprawdzenie odpowiedzi `200 OK`, otrzymania tokena Laravel Sanctum, zapisu sesji oraz przekierowania na ekran główny (`/home`).
-  - **Obsługa błędnych danych logowania:** próba logowania z nieprawidłowym hasłem, weryfikacja kodu `401 Unauthorized`, wyświetlenia komunikatu błędu (`Invalid credentials.`), braku zapisania tokena w `localStorage` oraz pozostania na ekranie logowania.
+- **Łączność frontendu z backendem:** weryfikacja komunikacji aplikacji webowej Expo z testowym API Laravela.
+- **Poprawne logowanie (`POST /api/login`):** wypełnienie formularza danymi użytkownika z seedera, sprawdzenie odpowiedzi `200 OK`, otrzymania tokena Laravel Sanctum, zapisu sesji oraz przekierowania na ekran główny (`/home`).
+- **Obsługa błędnych danych logowania:** próba logowania z nieprawidłowym hasłem, weryfikacja kodu `401 Unauthorized`, wyświetlenia komunikatu błędu (`Invalid credentials.`), braku zapisania tokena w `localStorage` oraz pozostania na ekranie logowania.
 2. **Testy backendu (Pest):**
-  - Weryfikacja działania endpointów API (m.in. `/api/health`, ścieżki autoryzacji), walidacji żądań oraz logiki biznesowej w Laravelu.
+- Weryfikacja działania endpointów API (m.in. `/api/health`, ścieżki autoryzacji), walidacji żądań oraz logiki biznesowej w Laravelu.
 
 ### Jak uruchomić testy?
 
@@ -130,6 +129,41 @@ npx playwright show-report
 
 ---
 
+## Kontrola bezpieczeństwa (SAST & SCA)
+
+Projekt wykorzystuje automatyczną statyczną analizę kodu (SAST) oraz audyt podatności zależności zewnętrznych (SCA) osobno dla warstwy backendowej (Laravel) i frontendowej (React Native / Expo).
+
+### Wykorzystane narzędzia
+
+- **Backend SAST:** **PHPStan + Larastan** – statyczna analiza kodu PHP/Laravel (kontrola typów, relacji Eloquent, martwego kodu i błędów logicznych).
+- **Backend SCA:** **Composer Audit (`composer audit`)** – weryfikacja zależności PHP z `Backend/composer.lock` pod kątem znanych podatności (PKSA / CVE / GHSA).
+- **Frontend SAST:** **ESLint (`eslint-plugin-security`)** oraz kompilator **TypeScript (`tsc --noEmit`)** – wykrywanie niebezpiecznych wzorców w kodzie JS/TS oraz statyczna weryfikacja typów.
+- **Frontend SCA:** **npm Audit (`npm audit`)** – weryfikacja drzewa zależności z `Frontend/package-lock.json` pod kątem znanych podatności (GHSA).
+
+Wykaz narzędzi bezpieczeństwa wraz z dokładnymi wersjami znajduje się w pliku `requirements-security.txt`, a pełny rejestr wykrytych podatności, ostrzeżeń i podjętych decyzji w pliku `raport-bezpieczeństwa.md`.
+
+### Zakres analizy
+
+- **Backend (`Backend/`):** kod źródłowy aplikacji zdefiniowany w konfiguracji `Backend/phpstan.neon` (kontrolery, modele, zasoby API, walidatory) oraz wszystkie pakiety z `Backend/composer.lock`.
+- **Frontend (`Frontend/`):** kod źródłowy aplikacji React Native / Expo (`Frontend/src/`, `Frontend/app/`) oraz wszystkie zależności z `Frontend/package-lock.json`.
+
+### Jak uruchomić kontrole bezpieczeństwa lokalnie?
+
+**Backend (w uruchomionym kontenerze Docker):**
+```bash
+docker exec -it my_laravel composer audit
+docker exec -it my_laravel ./vendor/bin/phpstan analyse --memory-limit=512M
+```
+
+**Frontend (w katalogu `Frontend/`):**
+```bash
+npm audit --audit-level=high
+npx eslint .
+npx tsc --noEmit
+```
+
+---
+
 ## Przydatne komendy i rozwiązywanie problemów
 
 **Twardy reset bazy danych (Migrate Fresh + Seed):**
@@ -148,23 +182,30 @@ docker-compose down
 Jeśli uruchamiałeś projekt przed dodaniem Laravel Reverb, upewnij się, że masz w głównym `.env` ustawione `BROADCAST_CONNECTION=reverb` oraz sekcję `REVERB_*` z `.env.example`, a w `frontend/.env` zmienne `EXPO_PUBLIC_REVERB_*` z `frontend/.env.example`. Logi samego serwera WebSocket sprawdzisz poleceniem:
 ```bash
 docker logs -f my_reverb
+```
+
+---
 
 ## Ciągła integracja
 
-Narzędzie: GitHub Actions
-Plik konfiguracyjny: '.github/workflow/ci.yml'
+- **Narzędzie:** GitHub Actions
+- **Plik konfiguracyjny:** `.github/workflows/ci.yml`
 
 Pipeline uruchamia się automatycznie:
 - po każdym `push` na gałąź `main`,
 - po otwarciu lub zaktualizowaniu pull requesta.
 
-Workflow zawiera jeden job `backend-tests`, wykonywany na runnerze `ubuntu-latest`, który wykonuje kolejno:
-1. pobranie kodu z repozytorium (`actions/checkout`),
-2. przygotowanie środowiska PHP 8.5 wraz z wymaganymi rozszerzeniami (`shivammathur/setup-php`),
-3. instalację zależności backendu (`composer install`),
-4. utworzenie pliku `.env` i wygenerowanie klucza aplikacji (`php artisan key:generate`),
-5. uruchomienie wszystkich testów (`php artisan test`).
+Workflow uruchamia równolegle trzy zadania (joby) na runnerze `ubuntu-latest`:
 
-Wynik testów jest widoczny w zakładce **Actions** repozytorium oraz przy pull requeście:
-- zielony - wszystkie testy przeszły,
-- czerwony - co najmniej jeden test nie przeszedł.
+1. **`backend-tests` (testy backendu):**
+  - pobranie kodu (`actions/checkout`), przygotowanie PHP 8.5 z wymaganymi rozszerzeniami (`shivammathur/setup-php`),
+  - instalacja zależności (`composer install`), utworzenie `.env` i wygenerowanie `APP_KEY`,
+  - uruchomienie testów aplikacji (`php artisan test`).
+2. **`backend-security` (SAST & SCA backendu):**
+  - przygotowanie środowiska PHP i instalacja zależności w katalogu `Backend/`,
+  - skanowanie podatności zależności (`composer audit`),
+  - statyczna analiza kodu (`./vendor/bin/phpstan analyse --memory-limit=512M`).
+3. **`frontend-security` (SAST & SCA frontendu):**
+  - przygotowanie Node.js 24 i instalacja zależności (`npm ci`) w katalogu `Frontend/`,
+  - skanowanie podatności zależności z progiem błędu od poziomu `High` (`npm audit --audit-level=high`),
+  - statyczna analiza bezpieczeństwa i typów (`npx eslint .` oraz `npx tsc --noEmit`).
