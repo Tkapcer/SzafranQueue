@@ -187,7 +187,9 @@ export default function RegisterScreen() {
 
       router.replace({ pathname: '/', params: { registered: 'true' } });
     } catch (error: any) {
-      if (error.response?.data?.errors) {
+      if (error.response?.status === 429) {
+        setErrorMessage('Too many registration attempts. Please try again in a few minutes.');
+      } else if (error.response?.data?.errors) {
         const firstKey = Object.keys(error.response.data.errors)[0];
         setErrorMessage(error.response.data.errors[firstKey][0]);
       } else {

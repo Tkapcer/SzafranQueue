@@ -54,8 +54,9 @@ export default function LoginScreen() {
 
     } catch (error: any) {
       console.error('Login error:', error);
-      // Obsługa błędów zwróconych przez backend (np. 401 Unauthorized)
-      if (error.response && error.response.data.message) {
+      if (error.response?.status === 429) {
+        setErrorMessage('Too many login attempts. Please wait a minute and try again.');
+      } else if (error.response && error.response.data.message) {
         setErrorMessage(error.response.data.message);
       } else {
         setErrorMessage('An error occurred while connecting to the server.');
@@ -73,7 +74,7 @@ export default function LoginScreen() {
 
       {registered ? (
         <AppText variant="success" className="mb-2.5">
-          Konto zostało utworzone. Poczekaj na zatwierdzenie przez administratora przed zalogowaniem.
+          The account has been created. Wait for the manager to approve it. You can log in after approval.
         </AppText>
       ) : null}
 

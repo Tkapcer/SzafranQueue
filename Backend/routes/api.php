@@ -10,12 +10,12 @@ use App\Http\Controllers\QueueController;
 use App\Http\Controllers\ProfileController;
 
 // Trasy publiczne (nie wymagają tokenu)
-Route::post('/login', [ApiAuthController::class, 'login']);
-Route::get('/roles', [ApiAuthController::class, 'roles']);
-Route::post('/register', [ApiAuthController::class, 'register']);
+Route::post('/login', [ApiAuthController::class, 'login'])->middleware('throttle:5,1'); //rate limiting - 5 prób na minutę
+Route::post('/register', [ApiAuthController::class, 'register'])->middleware('throttle:5,10'); //rate limiting - 5 prób na minutę, 10 prób na godzinę
+Route::get('/roles', [ApiAuthController::class, 'roles'])->middleware('throttle:30,1'); //rate limiting - 30 prób na minutę
 
 // Trasy chronione (wymagają tokenu w nagłówku)
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware('auth:sanctum', 'throttle:120,1')->group(function () {
     Route::post('/logout', [ApiAuthController::class, 'logout']);
     Route::post('/rooms/{room}/heartbeat', [RoomOccupancyController::class, 'heartbeat']);
 
@@ -36,7 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Profil użytkownika
     Route::put('/profile', [ProfileController::class, 'update']);
-    Route::put('/profile/password', [ProfileController::class, 'password'])->middleware('throttle:5,1'); //rate limiting - 5 prób na minutę
+    Route::put('/profile/password', [ProfileController::class, 'password'])->middleware('throttle:5,1,password'); //rate limiting - 5 prób na minutę
 
     // Tylko dla Portiera / Managera (role_id === 1)
     Route::middleware(EnsureUserIsManager::class)->group(function () {
