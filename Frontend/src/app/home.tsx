@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { storage } from '@/services/storage';
 
 import { Box } from '@/components/ui/box';
@@ -45,19 +45,46 @@ export default function HomeScreen() {
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [pianoModalVisible, setPianoModalVisible] = useState(false);
+  const isRedirectingToRoomRef = useRef(false);
 
   const loadData = async (silent = false) => {
+    if (isRedirectingToRoomRef.current) return;
+
     try {
-      if (!silent) {
-        setIsLoading(true);
+      let activeUser = user;
+      if (!silent || !activeUser) {
+        if (!silent) {
+          setIsLoading(true);
+        }
         const userDataString = await storage.getItem('userData');
         if (userDataString) {
-          setUser(JSON.parse(userDataString));
+          activeUser = JSON.parse(userDataString);
+          setUser(activeUser);
         }
       }
 
       const response = await api.get<Room[]>('/rooms');
-      setRooms(response.data);
+      const fetchedRooms = response.data;
+
+      if (activeUser) {
+        const occupiedRoom = fetchedRooms.find(
+          (room) => room.status === 'occupied' && room.user_id === activeUser!.id
+        );
+
+        if (occupiedRoom) {
+          isRedirectingToRoomRef.current = true;
+          router.replace({
+            pathname: '/currentRoom',
+            params: {
+              roomId: String(occupiedRoom.id),
+              roomNumber: occupiedRoom.number,
+            },
+          });
+          return;
+        }
+      }
+
+      setRooms(fetchedRooms);
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
@@ -71,9 +98,13 @@ export default function HomeScreen() {
   const loadDataRef = useRef(loadData);
   loadDataRef.current = loadData;
 
-  useEffect(() => {
-    loadData();
+  useFocusEffect(
+    useCallback(() => {
+      loadDataRef.current(false);
+    }, [])
+  );
 
+  useEffect(() => {
     const channel = echo.channel('queue');
     const handleQueueUpdate = () => {
       loadDataRef.current(true);
