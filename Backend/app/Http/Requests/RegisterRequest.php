@@ -17,6 +17,21 @@ class RegisterRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('album_number')) {
+            $album = $this->input('album_number');
+
+            if (is_string($album)) {
+                $album = trim($album);
+            }
+
+            $this->merge([
+                'album_number' => $album === '' ? null : $album,
+            ]);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -28,21 +43,35 @@ class RegisterRequest extends FormRequest
             'name' => 'required|string|max:255',
             'surname' => 'required|string|max:255',
             'email' => 'required|email|unique:users',
+            'album_number' => [
+                Rule::requiredIf(fn (): bool => $this->isStudentRole()),
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('users', 'album_number'),
+            ],
             'role_id' => [
                 'required',
                 'integer',
                 Rule::exists('roles', 'id')->where('is_selectable', true),
-                ],
+            ],
             'password' => 'required|min:8',
             'id_card_photo_front' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120|required_with:id_card_photo_back',
             'id_card_photo_back' => [
-                Rule::requiredIf(fn () => $this->frontIsImage()),
+                Rule::requiredIf(fn (): bool => $this->frontIsImage()),
                 'nullable',
                 'image',
                 'mimes:jpeg,png,jpg,webp',
                 'max:5120',
             ],
         ];
+    }
+
+    private function isStudentRole(): bool
+    {
+        $roleId = $this->input('role_id');
+
+        return is_numeric($roleId) && (int) $roleId === 2;
     }
 
     private function frontIsImage(): bool
@@ -65,6 +94,10 @@ class RegisterRequest extends FormRequest
             'email.required' => 'Email is required',
             'email.email' => 'Email must be a valid email address',
             'email.unique' => 'Email already exists',
+            'album_number.required' => 'Album number is required',
+            'album_number.string' => 'Album number must be a string',
+            'album_number.max' => 'Album number cannot exceed 50 characters',
+            'album_number.unique' => 'An account with this album number already exists',
             'role_id.required' => 'Role is required',
             'role_id.integer' => 'Role must be an integer',
             'role_id.exists' => 'Invalid role',

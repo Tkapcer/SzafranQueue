@@ -6,6 +6,7 @@ import { AppScreen, AppHeading, AppText, AppInput, AppButton, AppLink } from '@/
 
 import { storage } from '@/services/storage';
 import { api } from '@/services/api'; // Upewnij się, że ścieżka do Twojej konfiguracji Axios jest poprawna
+import { isAxiosError } from 'axios';
 
 export default function LoginScreen() {
   const router = useRouter(); // hook do nawigacji między ekranami
@@ -52,13 +53,24 @@ export default function LoginScreen() {
 
       router.replace('/home');
 
-    } catch (error: any) {
-      console.error('Login error:', error);
-      if (error.response?.status === 429) {
-        setErrorMessage('Too many login attempts. Please wait a minute and try again.');
-      } else if (error.response && error.response.data.message) {
-        setErrorMessage(error.response.data.message);
+    } catch (error: unknown) {
+      if (isAxiosError<{ message?: string }>(error)) {
+        const status = error.response?.status;
+
+        if (status === 429) {
+          setErrorMessage('Too many login attempts. Please wait a minute and try again.');
+        } else if (error.response?.data?.message) {
+          setErrorMessage(error.response.data.message);
+        } else {
+          setErrorMessage('An error occurred while connecting to the server.');
+        }
+
+        // Nie wywołuj console.error dla spodziewanych błędów 4xx (401, 403, 422, 429)
+        if (!status || status >= 500) {
+          console.warn('Login server/network error:', error.message);
+        }
       } else {
+        console.warn('Unexpected login error:', error);
         setErrorMessage('An error occurred while connecting to the server.');
       }
     } finally {

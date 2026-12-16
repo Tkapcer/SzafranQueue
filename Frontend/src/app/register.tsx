@@ -31,6 +31,7 @@ export default function RegisterScreen() {
 
   const [name, setName] = useState('');
   const [surname, setSurname] = useState('');
+  const [albumNumber, setAlbumNumber] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -42,9 +43,19 @@ export default function RegisterScreen() {
   const [idCardFront, setIdCardFront] = useState<FileAsset | null>(null);
   const [idCardBack, setIdCardBack] = useState<FileAsset | null>(null);
 
+  const emailInputRef = useRef<ComponentRef<typeof AppInput>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof AppInput>>(null);
   const surnameInputRef = useRef<ComponentRef<typeof AppInput>>(null);
   const roleSelectRef = useRef<ComponentRef<typeof AppSelect>>(null);
+
+  const isStudent = selectedRoleId === '2';
+
+  const handleRoleChange = (roleId: string) => {
+    setSelectedRoleId(roleId);
+    if (roleId !== '2') {
+      setAlbumNumber('');
+    }
+  };
 
   // 2. Jeśli zalogowany -> odeślij do /home
   useEffect(() => {
@@ -68,23 +79,23 @@ export default function RegisterScreen() {
   // 3. Pobranie dostępnych ról do rejestracji
   useEffect(() => {
     api.get('/roles')
-      .then((res) => {
-        const data = res.data?.data ?? res.data;
-        setRoles(Array.isArray(data) ? data : []);
-      })
-      .catch((err) => console.error('Error fetching roles:', err));
+        .then((res) => {
+          const data = res.data?.data ?? res.data;
+          setRoles(Array.isArray(data) ? data : []);
+        })
+        .catch((err) => console.error('Error fetching roles:', err));
   }, []);
 
   const handleCamera = async (side: 'front' | 'back') => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert(
-        'Permission Denied',
-        'Camera access has been blocked. Please go to device settings to enable it.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Settings', onPress: () => Linking.openSettings() }
-        ]
+          'Permission Denied',
+          'Camera access has been blocked. Please go to device settings to enable it.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Settings', onPress: () => Linking.openSettings() }
+          ]
       );
       return;
     }
@@ -164,6 +175,10 @@ export default function RegisterScreen() {
       formData.append('password', password);
       formData.append('role_id', selectedRoleId);
 
+      if (isStudent && albumNumber.trim()) {
+        formData.append('album_number', albumNumber.trim());
+      }
+
       const appendFile = async (key: string, file: FileAsset) => {
         if (Platform.OS === 'web') {
           const response = await fetch(file.uri);
@@ -201,7 +216,7 @@ export default function RegisterScreen() {
   };
 
   const onRegister = () => {
-    if (!name || !surname || !email || !password || !selectedRoleId) {
+    if (!name || !surname || !email || !password || !selectedRoleId || (isStudent && !albumNumber.trim())) {
       setErrorMessage('All fields are required.');
       return;
     }
@@ -209,19 +224,19 @@ export default function RegisterScreen() {
     if (!(idCardFront || idCardBack)) {
       if (Platform.OS === 'web') {
         const userConfirmed = window.confirm(
-          "No ID photos selected\n\nIf you register without ID photos, you will need to visit the porter in person to verify your account. Do you want to continue?"
+            "No ID photos selected\n\nIf you register without ID photos, you will need to visit the porter in person to verify your account. Do you want to continue?"
         );
         if (userConfirmed) {
           submitRegistration();
         }
       } else {
         Alert.alert(
-          'No ID photos selected',
-          'If you register without ID photos, you will need to visit the porter in person to verify your account. Do you want to continue?',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Continue', onPress: () => submitRegistration() }
-          ]
+            'No ID photos selected',
+            'If you register without ID photos, you will need to visit the porter in person to verify your account. Do you want to continue?',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Continue', onPress: () => submitRegistration() }
+            ]
         );
       }
     } else {
@@ -235,81 +250,94 @@ export default function RegisterScreen() {
   }
 
   return (
-    <AppScreen variant="form">
-      <AppHeading variant="title">Registration</AppHeading>
+      <AppScreen variant="form">
+        <AppHeading variant="title">Registration</AppHeading>
 
-      {errorMessage ? <AppText variant="error" className="mb-2.5">{errorMessage}</AppText> : null}
+        {errorMessage ? <AppText variant="error" className="mb-2.5">{errorMessage}</AppText> : null}
 
-      <AppInput 
-        placeholder="Name" 
-        returnKeyType="next"
-        submitBehavior="submit"
-        value={name} 
-        onChangeText={setName} 
-        onSubmitEditing={() => (surnameInputRef.current as any)?.focus()}
-      />
-      <AppInput 
-        ref={surnameInputRef}
-        placeholder="Surname" 
-        value={surname} 
-        onChangeText={setSurname} 
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => (roleSelectRef.current as any)?.focus()}
-      />
-      <AppSelect
-        ref={roleSelectRef}
-        value={selectedRoleId}
-        onChange={setSelectedRoleId}
-        placeholder="Select role"
-        options={roles.map((r) => ({ label: r.alias || r.name, value: r.id.toString() }))}
-      />
+        <AppInput
+            placeholder="Name"
+            returnKeyType="next"
+            submitBehavior="submit"
+            value={name}
+            onChangeText={setName}
+            onSubmitEditing={() => (surnameInputRef.current as any)?.focus()}
+        />
+        <AppInput
+            ref={surnameInputRef}
+            placeholder="Surname"
+            value={surname}
+            onChangeText={setSurname}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => (roleSelectRef.current as any)?.focus()}
+        />
+        <AppSelect
+            ref={roleSelectRef}
+            value={selectedRoleId}
+            onChange={handleRoleChange}
+            placeholder="Select role"
+            options={roles.map((r) => ({ label: r.alias || r.name, value: r.id.toString() }))}
+        />
 
-      <View className="mb-4 p-3 border border-input rounded-lg gap-2">
-        <AppText className="text-center font-bold">ID photos</AppText>
+        {isStudent && (
+            <AppInput
+                placeholder="Album number"
+                value={albumNumber}
+                onChangeText={setAlbumNumber}
+                autoCapitalize="none"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => (emailInputRef.current as any)?.focus()}
+            />
+        )}
 
-        <AppButton title="Pick from gallery (1 or 2 photos)" variant="secondary" onPress={handleGallery} />
+        <View className="mb-4 p-3 border border-input rounded-lg gap-2">
+          <AppText className="text-center font-bold">ID photos</AppText>
 
-        <View className="flex-row justify-between gap-2">
-          <View className="flex-1">
-            <AppButton title="Camera - Front" variant="secondary" onPress={() => handleCamera('front')} />
+          <AppButton title="Pick from gallery (1 or 2 photos)" variant="secondary" onPress={handleGallery} />
+
+          <View className="flex-row justify-between gap-2">
+            <View className="flex-1">
+              <AppButton title="Camera - Front" variant="secondary" onPress={() => handleCamera('front')} />
+            </View>
+            <View className="flex-1">
+              <AppButton title="Camera - Back" variant="secondary" onPress={() => handleCamera('back')} />
+            </View>
           </View>
-          <View className="flex-1">
-            <AppButton title="Camera - Back" variant="secondary" onPress={() => handleCamera('back')} />
+
+          <AppButton title="File" variant="secondary" onPress={() => handleDocument('front')} />
+
+          <View>
+            {idCardFront && <AppText className="text-xs text-emerald-600">Front: {idCardFront.name}</AppText>}
+            {idCardBack && <AppText className="text-xs text-emerald-600">Back: {idCardBack.name}</AppText>}
           </View>
         </View>
 
-        <AppButton title="File" variant="secondary" onPress={() => handleDocument('front')} />
+        <AppInput
+            ref={emailInputRef}
+            placeholder="Email"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => (passwordInputRef.current as any)?.focus()}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+        />
+        <AppInput
+            ref={passwordInputRef}
+            placeholder="Password"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+            returnKeyType="done"
+            submitBehavior="submit"
+            onSubmitEditing={onRegister}
+        />
 
-        <View>
-          {idCardFront && <AppText className="text-xs text-emerald-600">Front: {idCardFront.name}</AppText>}
-          {idCardBack && <AppText className="text-xs text-emerald-600">Back: {idCardBack.name}</AppText>}
-        </View>
-      </View>
-
-      <AppInput
-        placeholder="Email"
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => (passwordInputRef.current as any)?.focus()}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <AppInput 
-        ref={passwordInputRef}
-        placeholder="Password" 
-        secureTextEntry 
-        value={password} 
-        onChangeText={setPassword} 
-        returnKeyType="done"
-        submitBehavior="submit"
-        onSubmitEditing={onRegister}
-      />
-
-      <AppButton title="Register" variant="secondary" loading={isLoading} onPress={onRegister} />
-      <AppLink title="Log in" onPress={() => router.replace('/')} />
-    </AppScreen>
+        <AppButton title="Register" variant="secondary" loading={isLoading} onPress={onRegister} />
+        <AppLink title="Log in" onPress={() => router.replace('/')} />
+      </AppScreen>
   );
 }

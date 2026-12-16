@@ -79,6 +79,7 @@ class ApiAuthController extends Controller
                 'name' => $data['name'],
                 'surname' => $data['surname'],
                 'email' => $data['email'],
+                'album_number' => $data['album_number'] ?? null,
                 'password' => Hash::make($data['password']),
             ]);
 

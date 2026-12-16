@@ -93,6 +93,7 @@ function registrationPayload(array $overrides = []): array
         'name' => 'Jan',
         'surname' => 'Kowalski',
         'email' => 'jan@example.com',
+        'album_number' => '123456',
         'password' => 'password123',
         'role_id' => roleWithId(2)->id,
     ], $overrides);
