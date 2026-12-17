@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use App\Models\Role;
 use App\Models\User;
 
@@ -17,12 +18,14 @@ class RolesTableSeeder extends Seeder
             ['name' => 'lecturer', 'alias' => 'Wykładowca', 'is_selectable' => true],
         ]);
 
+        $managerRoleId = Role::where('name', 'manager')->value('id');
+
         User::create([
             'name' => 'Admin',
             'surname' => 'Admin',
             'email' => 'account@example.com',
-            'password' => bcrypt('Haslo1'),
-            'role_id' => Role::where('name', 'manager')->first()->id,
+            'password' => Hash::driver('argon2id')->make('Haslo1'),
+            'role_id' => $managerRoleId,
             'is_approved' => true,
         ]);
     }
