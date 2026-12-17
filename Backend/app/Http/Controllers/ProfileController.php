@@ -30,10 +30,13 @@ class ProfileController extends Controller
 
         $user = $request->user();
         $user->update(['password' => $data['password']]);
+        /** @var PersonalAccessToken|TransientToken|null $current */
         $current = $user->currentAccessToken();
+        $currentId = $current instanceof PersonalAccessToken ? $current->id : null;
 
-        // wylogowanie pozostałych urządzeń
-        $user->tokens()->when($current?->id, fn ($q, $id) => $q->where('id', '!=', $id))->delete();
+        $user->tokens()
+            ->when($currentId, fn ($q, $id) => $q->where('id', '!=', $id))
+            ->delete();
 
         return response()->json(['message' => 'Password changed.']);
     }

@@ -60,7 +60,7 @@ class UserController extends Controller
                 'max:255',
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
-            'password' => 'nullable|string|min:8',
+            'password' => 'nullable|string|min:8|max:72',
             'role_id' => 'required|exists:roles,id',
             'is_approved' => 'required|boolean',
             'is_active' => 'required|boolean',
@@ -72,6 +72,11 @@ class UserController extends Controller
         }
 
         $user->update($validated);
+
+        // Wylogowanie użytkownika, jeśli zmienił hasło lub został dezaktywowany
+        if (! empty($validated['password']) || ! $user->is_active) {
+            $user->tokens()->delete();
+        }
 
         return response()->json($user->fresh()->load('role'));
     }
