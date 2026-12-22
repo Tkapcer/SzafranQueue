@@ -13,6 +13,7 @@ import {
 } from '@/components/app';
 
 import { api } from '@/services/api';
+import { requireAuth } from '@/services/authGuard';
 
 interface OfferedRoom {
   id: number;
@@ -46,6 +47,9 @@ export default function QueueScreen() {
     if (isSubmittingRef.current) return;
 
     try {
+      const authenticated = await requireAuth(router);
+      if (!authenticated) return;
+
       setErrorMessage('');
       const response = await api.get('/queue/status');
       const data = response.data;
@@ -66,7 +70,11 @@ export default function QueueScreen() {
 
       setEntry(data.entry);
       setOfferedRoom(data.offered_room);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.response?.status === 401) {
+        router.replace('/');
+        return;
+      }
       console.error('Error checking queue status:', error);
       setErrorMessage('Failed to check queue status.');
     } finally {
@@ -137,6 +145,10 @@ export default function QueueScreen() {
     } catch (error: any) {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
+      if (error?.response?.status === 401) {
+        router.replace('/');
+        return;
+      }
       Alert.alert('Error', error.response?.data?.message || 'Could not accept room.');
       await checkQueueStatus();
     }
@@ -153,6 +165,10 @@ export default function QueueScreen() {
     } catch (error: any) {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
+      if (error?.response?.status === 401) {
+        router.replace('/');
+        return;
+      }
       Alert.alert('Error', error.response?.data?.message || 'Could not leave queue.');
     }
   };

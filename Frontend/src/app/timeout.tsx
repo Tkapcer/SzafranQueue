@@ -1,5 +1,5 @@
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import {
   AppScreen,
@@ -7,35 +7,66 @@ import {
   AppText,
   AppCard,
   AppButton,
+  AppLoadingScreen,
 } from '@/components/app';
 import { AppConfirmModal } from '@/components/app/AppConfirmModal';
 import { api } from '@/services/api';
+import { requireAuth } from '@/services/authGuard';
 
 export default function TimeoutScreen() {
   const router = useRouter();
-  const { reason, under15Min } = useLocalSearchParams<{
-    reason?: string;
-    under15Min?: string;
-  }>();
+  const { reason } = useLocalSearchParams<{ reason?: string }>();
 
+  const [isChecking, setIsChecking] = useState(true);
+  const [canReturnFirst, setCanReturnFirst] = useState(false);
   const [isRejoining, setIsRejoining] = useState(false);
   const [pianoModalVisible, setPianoModalVisible] = useState(false);
 
-  const isKicked = reason === 'kicked';
-  const canReturnFirst = isKicked && under15Min === '1';
+  useEffect(() => {
+    let active = true;
 
+    const init = async () => {
+      const ok = await requireAuth(router);
+      if (!ok || !active) return;
+
+      if (reason === 'kicked') {
+        try {
+          const res = await api.get<{ eligible: boolean }>('/queue/rejoin-eligibility');
+          if (active) {
+            setCanReturnFirst(Boolean(res.data?.eligible));
+          }
+        } catch {
+          if (active) setCanReturnFirst(false);
+        }
+      }
+
+      if (active) setIsChecking(false);
+    };
+
+    init();
+    return () => {
+      active = false;
+    };
+  }, [reason, router]);
+
+  if (isChecking) {
+    return <AppLoadingScreen />;
+  }
+
+  const isKicked = reason === 'kicked';
   const title = isKicked ? 'Removed from Room' : 'Session Ended';
   const message = isKicked
     ? 'A lecturer has taken over or released your room.'
-    : 'Your 2-hour student room session has expired and the room has been automatically released.';
+    : 'Your session has ended or your room offer expired.';
 
   const rejoinFirstWithPiano = async (requiresPiano: boolean) => {
-    if (isRejoining) return;
+    if (isRejoining || !canReturnFirst) return;
     try {
       setIsRejoining(true);
       await api.post('/queue/rejoin-first', { requires_piano: requiresPiano });
       router.replace('/queue');
     } catch (error: any) {
+      setCanReturnFirst(false);
       Alert.alert(
         'Error',
         error?.response?.data?.message || 'Could not return to the front of the queue.'

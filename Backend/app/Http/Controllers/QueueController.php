@@ -177,13 +177,31 @@ class QueueController extends Controller
         }
     }
 
-    public function rejoinFirst(Request $request): JsonResponse
+    public function rejoinEligibility(Request $request)
+    {
+        $user = $request->user();
+        $eligible = cache()->has("queue_rejoin_eligible:{$user->id}");
+
+        return response()->json(['eligible' => $eligible]);
+    }
+
+    public function rejoinFirst(Request $request)
     {
         $validated = $request->validate([
             'requires_piano' => 'nullable|boolean',
         ]);
 
         $user = $request->user();
+
+        // Pobierz i jednorazowo usuń uprawnienie (zapisane w cache przy kick/occupy)
+        $eligibility = cache()->pull("queue_rejoin_eligible:{$user->id}");
+
+        if (!$eligibility) {
+            return response()->json([
+                'message' => 'You are not eligible to return to the front of the queue.',
+            ], 403);
+        }
+
         $requiresPiano = (bool) ($validated['requires_piano'] ?? false);
         $priority = (int) $user->role_id === 3 ? '1' : '2';
 
@@ -193,12 +211,16 @@ class QueueController extends Controller
                 if ($existing->status === 'offered' && $existing->offered_room_id) {
                     Room::where('id', $existing->offered_room_id)
                         ->where('status', 'pending')
-                        ->update(['status' => 'free']);
+                        ->update([
+                            'status' => 'free',
+                            'pending_user_id' => null,
+                            'pending_until' => null,
+                        ]);
                 }
                 $existing->delete();
             }
 
-            // Najwcześniejszy created_at wśród oczekujących z tym samym priorytetem
+            // Ustaw created_at starsze niż najwcześniejszy wpis z tym samym priorytetem
             $earliestCreatedAt = QueueEntry::where('priority_level', $priority)
                 ->orderBy('created_at', 'asc')
                 ->value('created_at');

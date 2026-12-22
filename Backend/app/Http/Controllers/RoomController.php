@@ -85,6 +85,16 @@ class RoomController extends Controller
     {
         abort_unless($request->user()?->role_id === 1, 403, 'Forbidden');
 
+        if ($room->user_id && $room->currentUser?->role_id === 2 && $room->entry_time) {
+            $minutesOccupied = now()->diffInMinutes($room->entry_time);
+            if ($minutesOccupied < 15) {
+                cache()->put("queue_rejoin_eligible:{$room->user_id}", [
+                    'room_id' => $room->id,
+                    'expires_at' => now()->addMinutes(15)->timestamp,
+                ], now()->addMinutes(15));
+            }
+        }
+
         $room->update([
             'status' => 'free',
             'user_id' => null,

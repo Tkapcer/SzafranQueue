@@ -11,6 +11,16 @@ class RoomOccupancyController extends Controller
 {
     public function occupy(Request $request, Room $room): JsonResponse
     {
+        if ($room->user_id && $room->currentUser?->role_id === 2 && $room->entry_time) {
+            $minutesOccupied = now()->diffInMinutes($room->entry_time);
+            if ($minutesOccupied < 15) {
+                cache()->put("queue_rejoin_eligible:{$room->user_id}", [
+                    'room_id' => $room->id,
+                    'expires_at' => now()->addMinutes(15)->timestamp,
+                ], now()->addMinutes(15));
+            }
+        }
+
         $releasedCount = Room::where('status', 'occupied')
             ->where(function ($query) {
                 // Brak pulsu od ponad 90 sekund

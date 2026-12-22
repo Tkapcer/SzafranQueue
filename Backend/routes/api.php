@@ -32,6 +32,7 @@ Route::middleware('auth:sanctum', 'throttle:120,1')->group(function () {
     Route::get('/queue/status', [QueueController::class, 'status']);
     Route::post('/queue/accept', [QueueController::class, 'accept']);
     Route::post('/queue/reject', [QueueController::class, 'reject']);
+    Route::get('/queue/rejoin-eligibility', [QueueController::class, 'rejoinEligibility']);
     Route::post('/queue/rejoin-first', [QueueController::class, 'rejoinFirst']);
 
     // Profil użytkownika
