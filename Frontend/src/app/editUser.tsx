@@ -58,6 +58,9 @@ export default function EditUserScreen() {
   const [isFetching, setIsFetching] = useState(isEditMode);
   const [errorMessage, setErrorMessage] = useState('');
 
+  //potwierdzenie hasla
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   // 3. Sprawdzenie uprawnień managera (role_id === 1)
   useEffect(() => {
     const checkAuth = async () => {
@@ -127,6 +130,7 @@ export default function EditUserScreen() {
         setIsApproved(Boolean(user.is_approved));
         setIsActive(Boolean(user.is_active));
         setPassword('');
+        setConfirmPassword('');
       } catch (error) {
         console.error('Error fetching user:', error);
         setErrorMessage('Error loading user data.');
@@ -154,6 +158,11 @@ export default function EditUserScreen() {
       return;
     }
 
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
     try {
       setIsLoading(true);
       setErrorMessage('');
@@ -166,6 +175,7 @@ export default function EditUserScreen() {
         is_approved: boolean;
         is_active: boolean;
         password?: string;
+        password_confirmation?: string;
       } = {
         name: name.trim(),
         surname: surname.trim(),
@@ -177,6 +187,7 @@ export default function EditUserScreen() {
 
       if (password.trim()) {
         payload.password = password;
+        payload.password_confirmation = confirmPassword;
       }
 
       if (isEditMode && id) {
@@ -298,6 +309,19 @@ export default function EditUserScreen() {
           />
         </VStack>
 
+        <VStack space="xs">
+          <AppText variant="muted">
+            Confirm password {isEditMode ? '(optional)' : ''}
+          </AppText>
+          <AppInput
+            placeholder="Repeat password"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+        </VStack>
+        
         <AppSwitchRow
           label="Approved?"
           value={isApproved}

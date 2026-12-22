@@ -55,7 +55,8 @@ class RegisterRequest extends FormRequest
                 'integer',
                 Rule::exists('roles', 'id')->where('is_selectable', true),
             ],
-            'password' => 'required|min:8',
+            'password' => 'required|min:8|confirmed',
+            'password_confirmation' => 'required|same:password',
             'id_card_photo_front' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120|required_with:id_card_photo_back',
             'id_card_photo_back' => [
                 Rule::requiredIf(fn (): bool => $this->frontIsImage()),
@@ -103,6 +104,7 @@ class RegisterRequest extends FormRequest
             'role_id.exists' => 'Invalid role',
             'password.required' => 'Password is required',
             'password.min' => 'Password must be at least 8 characters',
+            'password.confirmed' => 'Passwords do not match.',
             'id_card_photo_front.file' => 'ID card photo front must be a file',
             'id_card_photo_front.mimes' => 'ID card photo front must be a JPEG, PNG, JPG, WEBP, or PDF file',
             'id_card_photo_front.max' => 'ID card photo front cannot exceed 5MB',

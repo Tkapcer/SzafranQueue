@@ -48,6 +48,10 @@ export default function RegisterScreen() {
   const surnameInputRef = useRef<ComponentRef<typeof AppInput>>(null);
   const roleSelectRef = useRef<ComponentRef<typeof AppSelect>>(null);
 
+  //potwierdzenie hasła
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const confirmPasswordInputRef = useRef<ComponentRef<typeof AppInput>>(null);
+
   const isStudent = selectedRoleId === '2';
 
   const handleRoleChange = (roleId: string) => {
@@ -174,6 +178,7 @@ export default function RegisterScreen() {
       formData.append('email', email);
       formData.append('password', password);
       formData.append('role_id', selectedRoleId);
+      formData.append('password_confirmation', confirmPassword);
 
       if (isStudent && albumNumber.trim()) {
         formData.append('album_number', albumNumber.trim());
@@ -216,8 +221,13 @@ export default function RegisterScreen() {
   };
 
   const onRegister = () => {
-    if (!name || !surname || !email || !password || !selectedRoleId || (isStudent && !albumNumber.trim())) {
+    if (!name || !surname || !email || !password || !confirmPassword|| !selectedRoleId || (isStudent && !albumNumber.trim())) {
       setErrorMessage('All fields are required.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
       return;
     }
 
@@ -331,6 +341,17 @@ export default function RegisterScreen() {
             secureTextEntry
             value={password}
             onChangeText={setPassword}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => (confirmPasswordInputRef.current as any)?.focus()}
+        />
+
+        <AppInput
+            ref={confirmPasswordInputRef}
+            placeholder="Confirm password"
+            secureTextEntry
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
             returnKeyType="done"
             submitBehavior="submit"
             onSubmitEditing={onRegister}

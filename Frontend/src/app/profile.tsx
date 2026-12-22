@@ -45,11 +45,17 @@ export default function ProfileScreen() {
       await storage.setItem('userData', JSON.stringify(data));
     }, 'Email saved.');
 
-  const changePassword = () =>
+  const changePassword = () => {
+    if (pass.password !== pass.password_confirmation) {
+      setMessage('Passwords do not match.');
+      return;
+    }
+
     run(async () => {
       await api.put('/profile/password', pass);
       setPass(emptyPass);
     }, 'Password changed.');
+  };
 
   return (
     <AppScreen>
