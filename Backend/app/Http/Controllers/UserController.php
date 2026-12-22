@@ -60,7 +60,7 @@ class UserController extends Controller
                 'max:255',
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
-            'password' => 'required|string|min:8|max:72|confirmed',
+            'password' => 'nullable|string|min:8|max:72|confirmed',
             'role_id' => 'required|exists:roles,id',
             'is_approved' => 'required|boolean',
             'is_active' => 'required|boolean',

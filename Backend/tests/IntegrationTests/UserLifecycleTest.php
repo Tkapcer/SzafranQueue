@@ -11,6 +11,7 @@ test('user lifecycle: register pending -> login blocked -> approved by manager -
         'email' => 'anna.nowak@example.com',
         'album_number' => '654321',
         'password' => 'TajneHaslo123!',
+        'password_confirmation' => 'TajneHaslo123!',
     ]);
 
     // 1. Rejestracja nowego konta (niezatwierdzonego)
