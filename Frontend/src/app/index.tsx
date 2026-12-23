@@ -99,6 +99,7 @@ export default function LoginScreen() {
         value={email}
         onChangeText={setEmail}
         onSubmitEditing={() => (passwordInputRef.current as any)?.focus()}
+        maxLength={255}
       />
       <AppInput
         ref={passwordInputRef}
@@ -108,6 +109,7 @@ export default function LoginScreen() {
         value={password}
         onChangeText={setPassword}
         onSubmitEditing={onLogin}
+        maxLength={72}
       />
 
       <AppButton title="Log in" variant="secondary" loading={isLoading} onPress={onLogin} />

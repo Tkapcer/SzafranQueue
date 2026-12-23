@@ -27,7 +27,7 @@ class ProfileController extends Controller
     {
         $data = $request->validate([
             'current_password' => 'required|current_password:sanctum',
-            'password' => 'required|string|min:8|confirmed|different:current_password',
+            'password' => 'required|string|min:8|max:72|confirmed|different:current_password',
         ]);
 
         $user = $request->user();

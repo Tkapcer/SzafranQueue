@@ -42,7 +42,7 @@ class RegisterRequest extends FormRequest
         return [
             'name' => 'required|string|max:255',
             'surname' => 'required|string|max:255',
-            'email' => 'required|email|unique:users',
+            'email' => 'required|email|unique:users|max:255',
             'album_number' => [
                 Rule::requiredIf(fn (): bool => $this->isStudentRole()),
                 'nullable',
@@ -55,7 +55,7 @@ class RegisterRequest extends FormRequest
                 'integer',
                 Rule::exists('roles', 'id')->where('is_selectable', true),
             ],
-            'password' => 'required|min:8|confirmed',
+            'password' => 'required|min:8|max:72|confirmed',
             'password_confirmation' => 'required|same:password',
             'id_card_photo_front' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120|required_with:id_card_photo_back',
             'id_card_photo_back' => [
@@ -95,6 +95,7 @@ class RegisterRequest extends FormRequest
             'email.required' => 'Email is required',
             'email.email' => 'Email must be a valid email address',
             'email.unique' => 'Email already exists',
+            'email.max' => 'Email cannot exceed 255 characters',
             'album_number.required' => 'Album number is required',
             'album_number.string' => 'Album number must be a string',
             'album_number.max' => 'Album number cannot exceed 50 characters',
@@ -104,6 +105,7 @@ class RegisterRequest extends FormRequest
             'role_id.exists' => 'Invalid role',
             'password.required' => 'Password is required',
             'password.min' => 'Password must be at least 8 characters',
+            'password.max' => 'Password cannot exceed 72 characters',
             'password.confirmed' => 'Passwords do not match.',
             'id_card_photo_front.file' => 'ID card photo front must be a file',
             'id_card_photo_front.mimes' => 'ID card photo front must be a JPEG, PNG, JPG, WEBP, or PDF file',

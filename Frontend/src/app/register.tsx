@@ -272,6 +272,7 @@ export default function RegisterScreen() {
             value={name}
             onChangeText={setName}
             onSubmitEditing={() => (surnameInputRef.current as any)?.focus()}
+            maxLength={255}
         />
         <AppInput
             ref={surnameInputRef}
@@ -281,6 +282,7 @@ export default function RegisterScreen() {
             returnKeyType="next"
             submitBehavior="submit"
             onSubmitEditing={() => (roleSelectRef.current as any)?.focus()}
+            maxLength={255}
         />
         <AppSelect
             ref={roleSelectRef}
@@ -299,6 +301,7 @@ export default function RegisterScreen() {
                 returnKeyType="next"
                 submitBehavior="submit"
                 onSubmitEditing={() => (emailInputRef.current as any)?.focus()}
+                maxLength={50}
             />
         )}
 
@@ -330,6 +333,7 @@ export default function RegisterScreen() {
             returnKeyType="next"
             submitBehavior="submit"
             onSubmitEditing={() => (passwordInputRef.current as any)?.focus()}
+            maxLength={255}
             autoCapitalize="none"
             keyboardType="email-address"
             value={email}
@@ -344,6 +348,7 @@ export default function RegisterScreen() {
             returnKeyType="next"
             submitBehavior="submit"
             onSubmitEditing={() => (confirmPasswordInputRef.current as any)?.focus()}
+            maxLength={72}
         />
 
         <AppInput
@@ -355,6 +360,7 @@ export default function RegisterScreen() {
             returnKeyType="done"
             submitBehavior="submit"
             onSubmitEditing={onRegister}
+            maxLength={72}
         />
 
         <AppButton title="Register" variant="secondary" loading={isLoading} onPress={onRegister} />

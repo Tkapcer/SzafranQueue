@@ -256,6 +256,7 @@ export default function EditUserScreen() {
             placeholder="Enter name"
             value={name}
             onChangeText={setName}
+            maxLength={255}
           />
         </VStack>
 
@@ -265,6 +266,7 @@ export default function EditUserScreen() {
             placeholder="Enter surname"
             value={surname}
             onChangeText={setSurname}
+            maxLength={255}
           />
         </VStack>
 
@@ -289,6 +291,7 @@ export default function EditUserScreen() {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            maxLength={255}
           />
         </VStack>
 
@@ -306,6 +309,7 @@ export default function EditUserScreen() {
             onChangeText={setPassword}
             secureTextEntry
             autoCapitalize="none"
+            maxLength={72}
           />
         </VStack>
 
@@ -319,6 +323,7 @@ export default function EditUserScreen() {
             onChangeText={setConfirmPassword}
             secureTextEntry
             autoCapitalize="none"
+            maxLength={72}
           />
         </VStack>
         

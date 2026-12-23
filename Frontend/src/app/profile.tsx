@@ -67,18 +67,39 @@ export default function ProfileScreen() {
         <AppHeading variant="value">{fullName}</AppHeading>
 
         <AppText variant="muted">Email</AppText>
-        <AppInput placeholder="Email" value={email} onChangeText={setEmail}
-          autoCapitalize="none" keyboardType="email-address" />
+        <AppInput 
+          placeholder="Email" 
+          value={email} 
+          onChangeText={setEmail}
+          autoCapitalize="none" 
+          maxLength={255}
+          keyboardType="email-address" 
+        />
         <AppButton title="Save email" loading={isLoading} onPress={saveEmail} />
       </AppCard>
 
       <AppCard className="p-5 mb-6" space="md">
-        <AppInput placeholder="Current password" secureTextEntry value={pass.current_password}
-          onChangeText={(current_password) => setPass({ ...pass, current_password })} />
-        <AppInput placeholder="New password (min. 8)" secureTextEntry value={pass.password}
-          onChangeText={(password) => setPass({ ...pass, password })} />
-        <AppInput placeholder="Repeat new password" secureTextEntry value={pass.password_confirmation}
-          onChangeText={(password_confirmation) => setPass({ ...pass, password_confirmation })} />
+        <AppInput 
+          placeholder="Current password" 
+          secureTextEntry 
+          maxLength={72}
+          value={pass.current_password}
+          onChangeText={(current_password) => setPass({ ...pass, current_password })} 
+        />
+        <AppInput 
+          placeholder="New password (min. 8)" 
+          secureTextEntry 
+          maxLength={72}
+          value={pass.password}
+          onChangeText={(password) => setPass({ ...pass, password })} 
+        />
+        <AppInput 
+          placeholder="Repeat new password" 
+          secureTextEntry 
+          maxLength={72}
+          value={pass.password_confirmation}
+          onChangeText={(password_confirmation) => setPass({ ...pass, password_confirmation })} 
+        />
         <AppButton title="Change password" loading={isLoading} onPress={changePassword} />
       </AppCard>
 
