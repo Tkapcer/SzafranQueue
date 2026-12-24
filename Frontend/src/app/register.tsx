@@ -3,7 +3,6 @@ import { useState, useEffect, ComponentRef, useRef } from 'react';
 import { Alert, View, Linking, Platform } from 'react-native';
 
 import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
 
 import { api } from '@/services/api';
 import { storage } from '@/services/storage';
@@ -133,6 +132,7 @@ export default function RegisterScreen() {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
       allowsMultipleSelection: true,
       selectionLimit: 2,
     });
@@ -146,24 +146,6 @@ export default function RegisterScreen() {
         if (!idCardFront) setIdCardFront(file);
         else setIdCardBack(file);
       }
-    }
-  };
-
-  const handleDocument = async (side: 'front' | 'back') => {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*']
-    });
-
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      const asset = result.assets[0];
-
-      const file = {
-        uri: asset.uri,
-        name: asset.name,
-        type: asset.mimeType || 'application/pdf'
-      };
-
-      side === 'front' ? setIdCardFront(file) : setIdCardBack(file);
     }
   };
 
@@ -228,6 +210,11 @@ export default function RegisterScreen() {
 
     if (password !== confirmPassword) {
       setErrorMessage('Passwords do not match.');
+      return;
+    }
+
+    if (Boolean(idCardFront) !== Boolean(idCardBack)) {
+      setErrorMessage('Add both sides of your ID card or remove the photo.');
       return;
     }
 
@@ -307,24 +294,36 @@ export default function RegisterScreen() {
 
         <View className="mb-4 p-3 border border-input rounded-lg gap-2">
           <AppText className="text-center font-bold">ID photos</AppText>
+          <AppText variant="muted" className="text-center text-xs">
+            Add both sides, or skip and show your ID to the porter.
+          </AppText>
 
           <AppButton title="Pick from gallery (1 or 2 photos)" variant="secondary" onPress={handleGallery} />
 
-          <View className="flex-row justify-between gap-2">
-            <View className="flex-1">
-              <AppButton title="Camera - Front" variant="secondary" onPress={() => handleCamera('front')} />
+          <View className="flex-row gap-2">
+            <View className="flex-1 gap-1">
+              <AppButton title={idCardFront ? 'Retake front' : 'Camera - Front'} variant="secondary" onPress={() => handleCamera('front')} />
+              <AppText variant="muted" className="text-center text-xs">
+                {idCardFront ? '✓ Front added' : 'Front missing'}
+              </AppText>
             </View>
-            <View className="flex-1">
-              <AppButton title="Camera - Back" variant="secondary" onPress={() => handleCamera('back')} />
+            <View className="flex-1 gap-1">
+              <AppButton title={idCardBack ? 'Retake back' : 'Camera - Back'} variant="secondary" onPress={() => handleCamera('back')} />
+              <AppText variant="muted" className="text-center text-xs">
+                {idCardBack ? '✓ Back added' : 'Back missing'}
+              </AppText>
             </View>
           </View>
 
-          <AppButton title="File" variant="secondary" onPress={() => handleDocument('front')} />
-
-          <View>
-            {idCardFront && <AppText className="text-xs text-emerald-600">Front: {idCardFront.name}</AppText>}
-            {idCardBack && <AppText className="text-xs text-emerald-600">Back: {idCardBack.name}</AppText>}
-          </View>
+          {(idCardFront || idCardBack) && (
+            <AppLink
+              title="Remove photos"
+              onPress={() => {
+                setIdCardFront(null);
+                setIdCardBack(null);
+              }}
+            />
+          )}
         </View>
 
         <AppInput

@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Http\UploadedFile;
 
 class RegisterRequest extends FormRequest
 {
@@ -55,16 +54,9 @@ class RegisterRequest extends FormRequest
                 'integer',
                 Rule::exists('roles', 'id')->where('is_selectable', true),
             ],
-            'password' => 'required|min:8|max:72|confirmed',
-            'password_confirmation' => 'required|same:password',
-            'id_card_photo_front' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120|required_with:id_card_photo_back',
-            'id_card_photo_back' => [
-                Rule::requiredIf(fn (): bool => $this->frontIsImage()),
-                'nullable',
-                'image',
-                'mimes:jpeg,png,jpg,webp',
-                'max:5120',
-            ],
+            'password' => 'required|string|min:8|max:72|confirmed',
+            'id_card_photo_front' => 'nullable|required_with:id_card_photo_back|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'id_card_photo_back' => 'nullable|required_with:id_card_photo_front|image|mimes:jpeg,png,jpg,webp|max:5120',
         ];
     }
 
@@ -73,14 +65,6 @@ class RegisterRequest extends FormRequest
         $roleId = $this->input('role_id');
 
         return is_numeric($roleId) && (int) $roleId === 2;
-    }
-
-    private function frontIsImage(): bool
-    {
-        $front = $this->file('id_card_photo_front');
-
-        return $front instanceof UploadedFile
-            && $front->getMimeType() !== 'application/pdf';
     }
 
     public function messages(): array
@@ -107,14 +91,14 @@ class RegisterRequest extends FormRequest
             'password.min' => 'Password must be at least 8 characters',
             'password.max' => 'Password cannot exceed 72 characters',
             'password.confirmed' => 'Passwords do not match.',
-            'id_card_photo_front.file' => 'ID card photo front must be a file',
-            'id_card_photo_front.mimes' => 'ID card photo front must be a JPEG, PNG, JPG, WEBP, or PDF file',
+            'id_card_photo_front.required_with' => 'Front of the ID card is required',
+            'id_card_photo_front.image' => 'ID card photo front must be an image',
+            'id_card_photo_front.mimes' => 'ID card photo front must be a JPEG, PNG, JPG or WEBP image',
             'id_card_photo_front.max' => 'ID card photo front cannot exceed 5MB',
-            'id_card_photo_back.file' => 'ID card photo back must be a file',
-            'id_card_photo_back.mimes' => 'ID card photo back must be a JPEG, PNG, JPG, WEBP, or PDF file',
+            'id_card_photo_back.required_with' => 'Back of the ID card is required',
+            'id_card_photo_back.image' => 'ID card photo back must be an image',
+            'id_card_photo_back.mimes' => 'ID card photo back must be a JPEG, PNG, JPG or WEBP image',
             'id_card_photo_back.max' => 'ID card photo back cannot exceed 5MB',
-            'id_card_photo_back.required' => 'Back of the ID card is required when the front is a photo',
-            'id_card_photo_front.required_with' => 'Front of the ID card is required when the back is provided',
         ];
     }
 }
