@@ -55,8 +55,8 @@ class RegisterRequest extends FormRequest
                 Rule::exists('roles', 'id')->where('is_selectable', true),
             ],
             'password' => 'required|string|min:8|max:72|confirmed',
-            'id_card_photo_front' => 'nullable|required_with:id_card_photo_back|image|mimes:jpeg,png,jpg,webp|max:5120',
-            'id_card_photo_back' => 'nullable|required_with:id_card_photo_front|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'id_card_photo_front' => 'nullable|required_with:id_card_photo_back|image|mimes:jpeg,png,jpg|max:5120',
+            'id_card_photo_back' => 'nullable|required_with:id_card_photo_front|image|mimes:jpeg,png,jpg|max:5120',
         ];
     }
 
@@ -93,11 +93,11 @@ class RegisterRequest extends FormRequest
             'password.confirmed' => 'Passwords do not match.',
             'id_card_photo_front.required_with' => 'Front of the ID card is required',
             'id_card_photo_front.image' => 'ID card photo front must be an image',
-            'id_card_photo_front.mimes' => 'ID card photo front must be a JPEG, PNG, JPG or WEBP image',
+            'id_card_photo_front.mimes' => 'ID card photo front must be a JPEG, PNG or JPG image',
             'id_card_photo_front.max' => 'ID card photo front cannot exceed 5MB',
             'id_card_photo_back.required_with' => 'Back of the ID card is required',
             'id_card_photo_back.image' => 'ID card photo back must be an image',
-            'id_card_photo_back.mimes' => 'ID card photo back must be a JPEG, PNG, JPG or WEBP image',
+            'id_card_photo_back.mimes' => 'ID card photo back must be a JPEG, PNG or JPG image',
             'id_card_photo_back.max' => 'ID card photo back cannot exceed 5MB',
         ];
     }

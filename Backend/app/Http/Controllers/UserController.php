@@ -120,7 +120,6 @@ class UserController extends Controller
                 'email' => $u->email,
                 'documents' => $u->paths->map(fn ($p) => [
                     'id' => $p->id,
-                    'is_pdf' => str_ends_with(strtolower($p->id_card_path), '.pdf'),
                     'url' => URL::temporarySignedRoute(
                         'id-card.show', now()->addMinutes(10), ['path' => $p->id]
                     ),
@@ -138,7 +137,12 @@ class UserController extends Controller
     // Zatwierdzanie użytkownika
     public function approve(User $user): JsonResponse
     {
+        foreach ($user->paths as $p) {
+            Storage::delete($p->id_card_path); //usuniecie zdjęcia legitymacji po zatwierdzeniu
+        }
+        $user->paths()->delete();
         $user->update(['is_approved' => true]);
+
         return response()->json(['message' => 'ok']);
     }
 
