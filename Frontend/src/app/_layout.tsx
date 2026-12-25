@@ -5,6 +5,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from 'expo-router';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { storage } from "@/services/storage";
+import { useIdleLogout } from '@/hooks/use-idle-logout';
 
 const isWeb = Platform.OS === 'web';
 
@@ -105,6 +106,8 @@ export default function RootLayout() {
         };
     }, []);
 
+    useIdleLogout();
+    
     if (isChecking) {
         return <View className="flex-1 bg-background" />;
     }
