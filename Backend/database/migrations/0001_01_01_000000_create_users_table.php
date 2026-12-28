@@ -30,6 +30,7 @@ return new class extends Migration
             $table->foreignId('role_id')->constrained('roles')->onDelete('restrict');
             $table->rememberToken();
             $table->timestamps();
+            $table->boolean('must_change_password')->default(false)->after('is_approved');
         });
 
         Schema::create('paths', function (Blueprint $table) {

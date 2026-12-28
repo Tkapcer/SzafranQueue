@@ -32,6 +32,7 @@ class ProfileController extends Controller
 
         $user = $request->user();
         $user->update(['password' => $data['password']]);
+        $user->update(['must_change_password' => false]);
         /** @var PersonalAccessToken|TransientToken|null $current */
         $current = $user->currentAccessToken();
         $currentId = $current instanceof PersonalAccessToken ? $current->id : null;

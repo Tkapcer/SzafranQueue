@@ -1,36 +1,67 @@
-import { useRouter, useLocalSearchParams } from 'expo-router'; // nawigacja między ekranami
-import {useEffect, useState} from 'react'; // hook trzyma dane i po zmianie odświeżają ekran
-import { ComponentRef, useRef } from 'react';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { ComponentRef, useEffect, useRef, useState } from 'react';
+import { isAxiosError } from 'axios';
 
 import { AppScreen, AppHeading, AppText, AppInput, AppButton, AppLink } from '@/components/app';
 
 import { storage } from '@/services/storage';
-import { api } from '@/services/api'; // Upewnij się, że ścieżka do Twojej konfiguracji Axios jest poprawna
-import { isAxiosError } from 'axios';
+import { api } from '@/services/api';
+
+interface LoginUser {
+  id: number;
+  name: string;
+  surname: string;
+  email: string;
+  role_id: number;
+  must_change_password?: boolean;
+}
 
 export default function LoginScreen() {
-  const router = useRouter(); // hook do nawigacji między ekranami
-  const passwordInputRef = useRef<ComponentRef<typeof AppInput>>(null); // referencja do pola hasła, aby móc ustawić fokus po wciśnięciu "next" na polu email
+  const router = useRouter();
+  const passwordInputRef = useRef<ComponentRef<typeof AppInput>>(null);
 
-  useEffect(() => {
-    const checkExistingSession = async () => {
-      const token = await storage.getItem('userToken');
-      if (token) {
-        router.replace('/home');
-      }
-    };
-    checkExistingSession();
-  }, []);
-  const [email, setEmail] = useState(''); // email to aktualna wartość, setEmail do zmiany, '' wartość początkowa
-  const [password, setPassword] = useState(''); // analogicznie
-  const { registered } = useLocalSearchParams<{ registered?: string }>()
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const { registered } = useLocalSearchParams<{ registered?: string }>();
 
-  // Obsluga stanu ładowania i błędów
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  useEffect(() => {
+    let active = true;
+
+    const checkExistingSession = async () => {
+      const token = await storage.getItem('userToken');
+      if (!token || !active) return;
+
+      const userDataString = await storage.getItem('userData');
+      if (!active) return;
+
+      if (userDataString) {
+        try {
+          const parsedUser = JSON.parse(userDataString) as LoginUser;
+          if (parsedUser.must_change_password) {
+            router.replace({ pathname: '/profile', params: { forcePasswordChange: '1' } });
+            return;
+          }
+        } catch {
+          // Jeśli JSON jest uszkodzony, bezpiecznie idź dalej do /home lub wymuś ponowne logowanie
+        }
+      }
+
+      router.replace('/home');
+    };
+
+    checkExistingSession();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
   const onLogin = async () => {
-    if (!email || !password) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
       setErrorMessage('Enter email and password.');
       return;
     }
@@ -39,20 +70,35 @@ export default function LoginScreen() {
       setIsLoading(true);
       setErrorMessage('');
 
-      // Wysłanie danych do backendu
       const response = await api.post('/login', {
-        email,
+        email: trimmedEmail,
         password,
       });
 
-      const token = response.data.token;
-      const user = response.data.user; // Złapanie obiektu użytkownika z odpowiedzi
+      const token: string | undefined = response.data.token;
+      const user: LoginUser | undefined = response.data.user;
+      const mustChangePassword = Boolean(
+        response.data.must_change_password ?? user?.must_change_password
+      );
+
+      if (!token || !user) {
+        setErrorMessage('Invalid server response.');
+        return;
+      }
+
+      const normalizedUser: LoginUser = {
+        ...user,
+        must_change_password: mustChangePassword,
+      };
 
       await storage.setItem('userToken', token);
-      await storage.setItem('userData', JSON.stringify(user));
+      await storage.setItem('userData', JSON.stringify(normalizedUser));
 
-      router.replace('/home');
-
+      if (mustChangePassword) {
+        router.replace({ pathname: '/profile', params: { forcePasswordChange: '1' } });
+      } else {
+        router.replace('/home');
+      }
     } catch (error: unknown) {
       if (isAxiosError<{ message?: string }>(error)) {
         const status = error.response?.status;
@@ -65,7 +111,6 @@ export default function LoginScreen() {
           setErrorMessage('An error occurred while connecting to the server.');
         }
 
-        // Nie wywołuj console.error dla spodziewanych błędów 4xx (401, 403, 422, 429)
         if (!status || status >= 500) {
           console.warn('Login server/network error:', error.message);
         }
@@ -93,6 +138,7 @@ export default function LoginScreen() {
       <AppInput
         placeholder="Email"
         autoCapitalize="none"
+        autoComplete="email"
         keyboardType="email-address"
         returnKeyType="next"
         submitBehavior="submit"
@@ -105,11 +151,12 @@ export default function LoginScreen() {
         ref={passwordInputRef}
         placeholder="Password"
         secureTextEntry
+        autoComplete="password"
         returnKeyType="done"
         value={password}
         onChangeText={setPassword}
         onSubmitEditing={onLogin}
-        maxLength={72}
+        maxLength={255}
       />
 
       <AppButton title="Log in" variant="secondary" loading={isLoading} onPress={onLogin} />

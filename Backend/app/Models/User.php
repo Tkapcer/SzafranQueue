@@ -27,6 +27,7 @@ class User extends Authenticatable
         'role_id',
         'is_approved',
         'is_active',
+        'must_change_password',
     ];
 
     protected $hidden = [
@@ -41,6 +42,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_approved' => 'boolean',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
         ];
     }
 
